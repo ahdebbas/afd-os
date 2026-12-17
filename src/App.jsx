@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LayoutGrid, Wallet, Landmark, UtensilsCrossed, Dumbbell, Sun, Moon, Check, Sparkles, Settings, Download, Upload, ArrowUp, Target } from 'lucide-react'
+import { LayoutGrid, Wallet, Landmark, UtensilsCrossed, Dumbbell, Sun, Moon, Check, Settings, Download, Upload, ArrowUp, Target, Timer } from 'lucide-react'
 import { OsProvider, useOs } from './os'
 import { QuotesProvider } from './quotes'
 import { FoodProvider, useFood } from './store'
@@ -11,17 +11,19 @@ import Finance from './screens/Finance'
 import Cash from './screens/Cash'
 import Food from './screens/Food'
 import Fitness from './screens/Fitness'
-import { useClock, usePersistentState } from './hooks'
+import { usePersistentState } from './hooks'
 import { useHomeGoals } from './useHomeGoals'
 import { exportData, importData } from './backup'
 import DesktopApp from './desktop/DesktopApp'
+import BrandMark from './BrandMark'
+import OsNotice from './OsNotice'
 
 const TABS = [
-  { id: 'today', label: 'Today', Icon: LayoutGrid, acc: 'var(--acc-os)', ambient: '#8FA2D8' },
-  { id: 'finance', label: 'Finance', Icon: Wallet, acc: 'var(--acc-fin)', ambient: '#6E93CC' },
-  { id: 'cash', label: 'Cash', Icon: Landmark, acc: 'var(--acc-cash)', ambient: '#C59A56' },
-  { id: 'food', label: 'Food', Icon: UtensilsCrossed, acc: 'var(--acc-food)', ambient: '#46B58C' },
-  { id: 'fitness', label: 'Fitness', Icon: Dumbbell, acc: 'var(--acc-fit)', ambient: '#4FAFC0' },
+  { id: 'today', label: 'Today', Icon: LayoutGrid },
+  { id: 'finance', label: 'Finance', Icon: Wallet },
+  { id: 'cash', label: 'Cash', Icon: Landmark },
+  { id: 'food', label: 'Food', Icon: UtensilsCrossed },
+  { id: 'fitness', label: 'Fitness', Icon: Dumbbell },
 ]
 const DESKTOP_QUERY = '(min-width: 1024px) and (hover: hover) and (pointer: fine)'
 
@@ -194,7 +196,7 @@ function SettingsSheet({ open, onClose, shellMode, setShellMode, effectiveShell 
         {effectiveShell === 'mobile' && <div className="chip rounded-2xl px-4 py-3.5">
           <p className="mono text-[10px] tracking-[0.14em] uppercase t2 font-semibold">Mobile Home</p>
           <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-            {[{ id: 'trajectory', label: 'Trajectory' }, { id: 'classic', label: 'Original' }].map(view => (
+            {[{ id: 'trajectory', label: 'Dayline' }, { id: 'classic', label: 'Original' }].map(view => (
               <button key={view.id} type="button" onClick={() => setHome(previous => ({ ...previous, view: view.id }))} aria-pressed={home.view === view.id}
                 className={`press rounded-xl py-2 text-[12px] font-semibold ${home.view === view.id ? 'acc-chip' : 'chip t2'}`}>
                 {view.label}
@@ -240,9 +242,8 @@ function SettingsSheet({ open, onClose, shellMode, setShellMode, effectiveShell 
   )
 }
 
-function Island({ dark, onTheme, onSettings, title }) {
+function Island({ dark, onTheme, onSettings, dayline }) {
   const { toast, timer, cancelTimer } = useOs()
-  const now = useClock()
 
   const formatTimer = () => {
     if (!timer) return ''
@@ -253,26 +254,21 @@ function Island({ dark, onTheme, onSettings, title }) {
   }
 
   return (
-    <div className={`island island-shell ${toast ? 'island-live' : ''}`}
-      style={toast ? { '--toast-acc': toast.acc } : {}}>
+    <div className={`island island-shell ${toast ? 'island-live' : ''}`}>
       <div className="island-idle flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="app-identity">
-            <span className="app-brand">Baseline / personal dashboard</span>
-            <h1 className="app-page-title">{title}</h1>
+          <div className="dayline-brand">
+            <BrandMark />
+            <strong>afd-os</strong>
+            {dayline && !timer && <span className="dayline-brand-name">Dayline</span>}
           </div>
         </div>
         <div className="flex items-center gap-2">
           {timer && (
-            <button onClick={cancelTimer} className="mono text-[10px] tracking-[0.1em] text-[var(--acc-fit)] mr-2 flex items-center gap-1.5 press">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--acc-fit)] animate-pulse" />
+            <button onClick={cancelTimer} className="os-timer press" aria-label="Cancel rest timer">
+              <Timer size={15} aria-hidden="true" />
               {formatTimer()}
             </button>
-          )}
-          {!timer && (
-            <span className="app-header-date">
-              {now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}
-            </span>
           )}
           <button onClick={onSettings}
             className="press w-9 h-9 rounded-xl chip t1 flex items-center justify-center border"
@@ -286,23 +282,7 @@ function Island({ dark, onTheme, onSettings, title }) {
           </button>
         </div>
       </div>
-      <div className="island-toast" role="status" aria-live="polite">
-        {toast && (
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
-              <Sparkles size={13} strokeWidth={2.5} style={{ color: toast.acc }} />
-              <span className="mono text-[11px] tracking-[0.16em] uppercase t1">{toast.text}</span>
-            </div>
-            {toast.action && (
-              <button onClick={toast.action.onClick}
-                className="press mono text-[10px] tracking-[0.1em] uppercase font-bold px-2 py-1 rounded chip"
-                style={{ color: toast.acc }}>
-                {toast.action.label}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <OsNotice toast={toast} className="island-toast" />
     </div>
   )
 }
@@ -310,7 +290,6 @@ function Island({ dark, onTheme, onSettings, title }) {
 function MobileShell({
   tab,
   idx,
-  activeTab,
   dark,
   onToggleTheme,
   onOpenSettings,
@@ -327,7 +306,7 @@ function MobileShell({
   return (
     <>
         <header className="app-header">
-          <Island title={tab === 'today' ? trajectoryHome ? 'Home' : 'Today' : activeTab.label} dark={dark} onTheme={onToggleTheme} onSettings={onOpenSettings} />
+          <Island dayline={tab === 'today' && trajectoryHome} dark={dark} onTheme={onToggleTheme} onSettings={onOpenSettings} />
         </header>
 
       {/* Module carousel */}
@@ -338,6 +317,7 @@ function MobileShell({
             <div key={t.id} className={`w-full h-full flex-shrink-0 min-w-0 screen-scroll ${t.id === 'today' ? 'today-screen-scroll' : 'px-5 pt-2 pb-4'}`}
               aria-hidden={t.id !== tab} inert={t.id !== tab ? true : undefined}>
               <div className="boot space-y-4">
+                {t.id !== 'today' && <div className="module-page-head"><h1>{t.label}</h1></div>}
                 <ModuleScreen tabId={t.id} onTabChange={onTabChange} onOpenLog={onOpenLog} onOpenSettings={onOpenSettings} dark={dark} onToggleTheme={onToggleTheme} />
               </div>
             </div>
@@ -347,15 +327,14 @@ function MobileShell({
 
       {/* Dock */}
       <nav className={`app-dock mobile-dock-rail ${kbOpen ? 'hidden' : ''}`} aria-label="Modules">
-        <span className="app-rail-brand" aria-hidden="true">B<span>.</span></span>
-        <div className="dock dock-track" style={{ '--acc': activeTab.acc }}>
+        <span className="app-rail-brand" aria-hidden="true">A<span>.</span></span>
+        <div className="dock dock-track">
           {TABS.map(t => {
             const active = tab === t.id
             const label = t.id === 'today' && trajectoryHome ? 'Home' : t.label
             return (
               <button key={t.id} onClick={() => onTabChange(t.id)} aria-label={label} aria-current={active ? 'page' : undefined}
-                className="dock-btn"
-                style={{ color: active ? trajectoryHome && tab === 'today' ? 'var(--cp-accent)' : t.acc : 'var(--ink-3)' }}>
+                className="dock-btn">
                 <t.Icon size={22} strokeWidth={active ? 2.4 : 2} />
                 <span>{label}</span>
               </button>
@@ -389,7 +368,6 @@ function Shell() {
     typeof window !== 'undefined' ? window.matchMedia(DESKTOP_QUERY).matches : false)
 
   const idx = TABS.findIndex(t => t.id === tab)
-  const activeTab = TABS[Math.max(0, idx)]
   const isDesktop = shellMode === 'desktop' || (shellMode === 'auto' && viewportDesktop)
   const nextShellMode = shellMode === 'auto' ? 'desktop' : shellMode === 'desktop' ? 'mobile' : 'auto'
   const nextShellLabel = nextShellMode === 'auto' ? 'Auto' : nextShellMode === 'desktop' ? 'Desktop' : 'Mobile'
@@ -420,6 +398,10 @@ function Shell() {
   const handleTabChange = useCallback((newTabId) => {
     setTab(newTabId)
   }, [setTab])
+  const openSettings = event => {
+    event?.currentTarget?.focus({ preventScroll: true })
+    setSettingsOpen(true)
+  }
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -438,17 +420,32 @@ function Shell() {
     const shell = shellRef.current
     const viewport = window.visualViewport
     let frame
+    let retry
+    let retriesLeft
     const measure = () => {
       frame = undefined
-      const visibleHeight = viewport?.height ?? window.innerHeight
-      const keyboard = isTextEntry(document.activeElement) &&
-        window.innerHeight - visibleHeight > Math.max(100, window.innerHeight * 0.2)
+      const layoutHeight = window.innerHeight
+      const visibleHeight = viewport?.height ?? layoutHeight
+      const offsetTop = viewport?.offsetTop ?? 0
+      const editing = isTextEntry(document.activeElement)
+      // Folding or resuming can briefly report a viewport too short to hold the shell.
+      const usable = Number.isFinite(visibleHeight) && visibleHeight > 0 &&
+        Number.isFinite(offsetTop) && offsetTop >= 0 && offsetTop + visibleHeight <= layoutHeight + 1 &&
+        (editing || visibleHeight >= layoutHeight / 2)
+      const keyboard = usable && editing &&
+        layoutHeight - visibleHeight > Math.max(100, layoutHeight * 0.2)
       setKbOpen(keyboard)
       // Fit the visible viewport even when WebKit retains stale fixed-edge geometry.
-      shell.style.setProperty('--app-viewport-height', `${visibleHeight}px`)
-      shell.style.setProperty('--app-viewport-top', `${viewport?.offsetTop ?? 0}px`)
+      shell.style.setProperty('--app-viewport-height', `${usable ? visibleHeight : layoutHeight}px`)
+      shell.style.setProperty('--app-viewport-top', `${usable ? offsetTop : 0}px`)
+      if (!usable && retriesLeft > 0 && document.visibilityState === 'visible') {
+        retriesLeft -= 1
+        retry = setTimeout(() => { frame = requestAnimationFrame(measure) }, 100)
+      }
     }
     const schedule = () => {
+      clearTimeout(retry)
+      retriesLeft = 5
       if (frame != null) cancelAnimationFrame(frame)
       frame = requestAnimationFrame(measure)
     }
@@ -464,6 +461,7 @@ function Shell() {
     document.addEventListener('focusout', schedule)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
+      clearTimeout(retry)
       if (frame != null) cancelAnimationFrame(frame)
       window.removeEventListener('resize', schedule)
       window.removeEventListener('pageshow', schedule)
@@ -560,16 +558,14 @@ function Shell() {
 
   return (
     <div ref={shellRef} data-standalone={!isDesktop && standalone ? '' : undefined}
-      className={isDesktop ? 'h-dvh w-full relative' : `mobile-app w-full mx-auto ${tab === 'today' && home.view === 'trajectory' ? 'trajectory-theme trajectory-shell' : ''}`}>
-      <div className="ambient" style={{ '--ambient': isDesktop ? activeTab.ambient : 'var(--acc-fit)' }} aria-hidden="true" />
-
+      className={isDesktop ? 'h-dvh w-full relative' : `mobile-app ink-ice w-full mx-auto ${tab === 'today' && home.view === 'trajectory' ? 'trajectory-theme trajectory-shell' : ''}`}>
       {isDesktop ? (
         <DesktopApp
           tab={tab}
           onTabChange={handleTabChange}
           dark={dark}
           onToggleTheme={() => setDark(!dark)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
           onOpenLog={() => setLogOpen(true)}
           shellMode={shellMode}
           nextShellLabel={nextShellLabel}
@@ -579,10 +575,9 @@ function Shell() {
         <MobileShell
           tab={tab}
           idx={idx}
-          activeTab={activeTab}
           dark={dark}
           onToggleTheme={() => setDark(!dark)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
           onOpenLog={() => setLogOpen(true)}
           onTabChange={handleTabChange}
           kbOpen={kbOpen}

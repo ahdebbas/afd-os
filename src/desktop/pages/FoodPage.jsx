@@ -81,12 +81,37 @@ export default function FoodPage() {
   return (
     <div className="d-enter space-y-4">
       <FoodUndo />
-      <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
-        <Card eyebrow={isToday ? 'Today' : 'Selected day'} title={dayLabel}
+      <div className="d-food-workspace">
+        <div className="d-food-entry space-y-4">
+          <Card title="Log a meal" className="d-food-composer">
+            <form className="space-y-2.5" onSubmit={event => { event.preventDefault(); submit() }}>
+              <p className="text-[13px] d-t2">Log to {dayLabel.toLowerCase()}.</p>
+              <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Meal name" aria-label="Meal name" className="d-input" />
+              <div className="grid grid-cols-4 gap-2">
+                {['kcal', 'protein', 'carbs', 'fat'].map(f => (
+                  <input key={f} value={form[f]} onChange={e => setForm({ ...form, [f]: e.target.value })} aria-label={f}
+                    placeholder={f === 'kcal' ? 'kcal' : f[0].toUpperCase()} type="number" step="any" inputMode="decimal" className="d-input text-center !px-1" />
+                ))}
+              </div>
+              {['kcal', 'protein', 'carbs', 'fat'].some(key => Number(form[key]) < 0) && <p role="alert" className="text-[12px] d-down">Nutrition values must be zero or greater.</p>}
+              <Segmented options={CATEGORIES.map(c => ({ value: c, label: c }))} value={form.category} onChange={c => setForm({ ...form, category: c })} />
+              <label className="flex items-center gap-2 text-[13px] d-t2 cursor-pointer select-none">
+                <input type="checkbox" checked={form.save} onChange={e => setForm({ ...form, save: e.target.checked })} style={{ accentColor: 'var(--d-accent)' }} />
+                Save as preset
+              </label>
+              <Button type="submit" variant="primary" className="w-full" disabled={!form.kcal}>
+                <Plus size={15} strokeWidth={2.4} /> Log meal
+              </Button>
+            </form>
+          </Card>
+          <RecentMeals day={date} />
+        </div>
+        <div className="d-food-context space-y-4">
+        <Card title="Nutrition"
           actions={<span className="text-[12px] d-t3 d-num">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>}>
-          <div className="flex items-center gap-6">
-            <Ring pct={totals.kcal / TARGETS.kcal} size={96} stroke={9} color={remaining < 0 ? 'var(--d-down)' : 'var(--d-accent)'}>
-              <div>
+          {entries.length ? <div className="flex items-center gap-4">
+            <Ring pct={totals.kcal / TARGETS.kcal} size={80} stroke={7} color={remaining < 0 ? 'var(--d-down)' : 'var(--d-accent)'}>
+              <div className="px-1">
                 <NumberFlow value={Math.abs(remaining)} className="text-[22px] font-semibold d-t1 leading-none" />
                 <div className="text-[10px] d-t3 mt-1">{remaining >= 0 ? 'kcal left' : 'over'}</div>
               </div>
@@ -97,10 +122,10 @@ export default function FoodPage() {
               <MacroRow label="Fat" val={totals.fat} target={TARGETS.fat} color="var(--d-up)" />
               <div className="text-[11px] d-t3 d-num pt-1">{Math.round(totals.kcal).toLocaleString()} / {TARGETS.kcal.toLocaleString()} kcal logged</div>
             </div>
-          </div>
+          </div> : <p className="text-[13px] d-t2">No meals logged {isToday ? 'today' : `for ${dayLabel}`}. Target: {TARGETS.kcal.toLocaleString()} kcal.</p>}
         </Card>
 
-        <Card eyebrow="Calendar" title="This week"
+        <Card title={`Calendar: ${dayLabel}`}
           actions={!isToday && <Button size="sm" variant="ghost" onClick={() => setDate(todayKey())}>Today</Button>}>
           <div className="flex items-center gap-2">
             <IconButton icon={ChevronLeft} onClick={() => shiftWeek(-1)} aria-label="Previous week" />
@@ -123,13 +148,10 @@ export default function FoodPage() {
             <IconButton icon={ChevronRight} onClick={() => canForward && shiftWeek(1)} aria-label="Next week" disabled={!canForward} style={{ opacity: canForward ? 1 : 0.35 }} />
           </div>
         </Card>
-      </div>
-
-      <RecentMeals day={date} />
-      <div className="grid grid-cols-[1fr_360px] gap-4 items-start">
-        <div className="space-y-4">
+        </div>
+        <div className="d-food-library space-y-4">
           {/* Presets */}
-          <Card title="Presets" eyebrow={`${filtered.length} items`} bodyClass="!p-0"
+          <Card title="Plates" bodyClass="!p-0"
             actions={
               <div className="flex items-center gap-2">
                 <div className="d-input flex items-center gap-2 w-[180px]" style={{ height: 30 }}>
@@ -146,35 +168,13 @@ export default function FoodPage() {
               : <DataTable columns={presetCols} rows={filtered} getRowKey={p => p.id} onRowClick={p => addEntry(p, date)} />}
           </Card>
 
-          <Card title="Log" eyebrow={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`} bodyClass="!p-0">
+          <Card title="Journal" bodyClass="!p-0">
             {entries.length === 0
               ? <p className="text-[13px] d-t3 p-4">Nothing logged.</p>
               : <DataTable columns={logCols} rows={entries} getRowKey={e => e.uid} />}
           </Card>
         </div>
 
-        {/* Right: quick add */}
-        <div className="space-y-4">
-          <Card title="Quick add">
-            <div className="space-y-2.5">
-              <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Name" className="d-input" />
-              <div className="grid grid-cols-4 gap-2">
-                {['kcal', 'protein', 'carbs', 'fat'].map(f => (
-                  <input key={f} value={form[f]} onChange={e => setForm({ ...form, [f]: e.target.value })} aria-label={f} placeholder={f === 'kcal' ? 'kcal' : f[0].toUpperCase()} type="number" min="0" inputMode="numeric" className="d-input text-center !px-1" />
-                ))}
-              </div>
-              {['kcal', 'protein', 'carbs', 'fat'].some(key => Number(form[key]) < 0) && <p role="alert" className="text-[12px] d-down">Nutrition values must be zero or greater.</p>}
-              <Segmented options={CATEGORIES.map(c => ({ value: c, label: c }))} value={form.category} onChange={c => setForm({ ...form, category: c })} />
-              <label className="flex items-center gap-2 text-[13px] d-t2 cursor-pointer select-none">
-                <input type="checkbox" checked={form.save} onChange={e => setForm({ ...form, save: e.target.checked })} style={{ accentColor: 'var(--d-accent)' }} />
-                Save as preset
-              </label>
-              <Button variant="primary" className="w-full" disabled={!form.kcal} onClick={submit}>
-                <Plus size={15} strokeWidth={2.4} /> Add to {dayLabel.toLowerCase()}
-              </Button>
-            </div>
-          </Card>
-        </div>
       </div>
       {editor && <FoodEntryEditor key={editor.entry.uid} entry={editor.entry} day={editor.day} onClose={() => setEditor(null)} />}
     </div>

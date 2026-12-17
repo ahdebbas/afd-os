@@ -76,7 +76,7 @@ try {
     }
     const assertNetWorth = async () => page.waitForFunction(({ mobile, expected }) => {
       const element = mobile ? document.querySelector('.finance-total')
-        : [...document.querySelectorAll('.d-eyebrow')].find(element => element.textContent === 'Net worth')?.parentElement.querySelector('.d-h1')
+        : document.querySelector('.d-portfolio-total')
       return (mobile ? element?.getAttribute('aria-label') : element?.textContent) === expected
     }, { mobile: width < 1024, expected: usd(await netWorth()) })
     const switchTab = tab => page.getByRole('navigation', { name: width < 1024 ? 'Modules' : 'Sections' })
@@ -194,7 +194,7 @@ try {
     const expectedHome = usd(await netWorth())
     await switchTab('today')
     const home = width < 1024 ? page.getByRole('button', { name: 'View holdings', exact: true })
-      : page.locator('.d-card').filter({ has: page.getByText('Capital', { exact: true }) })
+      : page.locator('.d-card').filter({ has: page.getByRole('heading', { name: 'Tracked assets', exact: true }) })
     await home.getByText(expectedHome, { exact: true }).waitFor()
     await switchTab('finance')
     await trading.waitFor()

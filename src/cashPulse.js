@@ -101,6 +101,17 @@ export function setCommitmentCoverage(state, commitmentId, month, covered) {
   return { ...state, coverage }
 }
 
+export function setPaymentCoverage(value, item, covered) {
+  const state = reconcileCashPulse(value)
+  if (item.type === 'recurring') return setCommitmentCoverage(state, item.id, item.month, covered)
+  return {
+    ...state,
+    oneOffs: state.oneOffs.map(oneOff => oneOff.id === item.id
+      ? { ...oneOff, coveredAt: covered ? oneOff.coveredAt || new Date().toISOString() : null }
+      : oneOff),
+  }
+}
+
 export const activeInMonth = (commitment, month) => (!commitment.startMonth || commitment.startMonth <= month)
   && (!commitment.endMonth || commitment.endMonth >= month)
   && !(commitment.pausedPeriods || []).some(period => month >= period.startMonth && (!period.endMonth || month <= period.endMonth))
@@ -196,7 +207,9 @@ export function buildCashProjection(input, now = new Date(), monthCount = 3) {
     .reduce((sum, commitment) => sum + commitment.amount, 0)
   const nextMonthsNeed = calendar.reduce((sum, month) => sum + month.needed, 0)
   const projectedCash = state.currentCash - nextMonthsNeed - carryoverNeed
-  const snapshotAgeDays = state.cashAsOf ? Math.max(0, Math.floor((now - new Date(state.cashAsOf)) / 86400000)) : null
+  const timestamp = state.cashAsOf ? new Date(state.cashAsOf).getTime() : NaN
+  const hasSnapshot = Number.isFinite(timestamp) && timestamp <= now.getTime()
+  const snapshotAgeDays = hasSnapshot ? Math.floor((now - timestamp) / 86400000) : null
 
   return {
     state,
@@ -204,6 +217,7 @@ export function buildCashProjection(input, now = new Date(), monthCount = 3) {
     carryoverNeed,
     nextPayment: uncovered[0] || null,
     overdue: uncovered.filter(item => item.dueDate < today),
+    hasSnapshot,
     snapshotAgeDays,
     snapshotStale: snapshotAgeDays == null || !Number.isFinite(snapshotAgeDays) || snapshotAgeDays >= 7,
     months: calendar,

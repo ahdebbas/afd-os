@@ -8,7 +8,7 @@ import {
   formatCash,
   reconcileCashPulse,
   monthKey,
-  setCommitmentCoverage,
+  setPaymentCoverage,
   setCommitmentActive,
   addMonths,
   monthLabel,
@@ -97,21 +97,7 @@ export default function CashPage() {
     setBalanceDraft(null)
   }
 
-  const toggleItem = (item, month) => {
-    if (item.type === 'recurring') {
-      setCash(current => setCommitmentCoverage(reconcileCashPulse(current), item.id, month, !item.covered))
-      return
-    }
-    setCash(current => {
-      const normalized = reconcileCashPulse(current)
-      return {
-        ...normalized,
-        oneOffs: normalized.oneOffs.map(oneOff => oneOff.id === item.id
-          ? { ...oneOff, coveredAt: oneOff.coveredAt ? null : new Date().toISOString() }
-          : oneOff),
-      }
-    })
-  }
+  const toggleItem = item => setCash(current => setPaymentCoverage(current, item, !item.covered))
 
   const savePayment = item => {
     const key = editor.kind === 'commitment' ? 'commitments' : 'oneOffs'
@@ -138,7 +124,7 @@ export default function CashPage() {
         <div className="cash-desktop-overview">
           <div>
             <div className="d-eyebrow mb-1">Current cash</div>
-            <div className="cash-desktop-balance d-num d-t1">{formatCash(state.currentCash, state.currency)}</div>
+            <div className="cash-desktop-balance d-num d-t1">{projection.hasSnapshot ? formatCash(state.currentCash, state.currency) : 'Not recorded'}</div>
             <div className="flex items-center gap-2">
               <div className="d-input flex items-center gap-2 !h-10 max-w-[250px]">
                 <span className="d-mono text-[11px] d-t3">{state.currency}</span>
@@ -149,7 +135,7 @@ export default function CashPage() {
               <Button size="sm" variant="primary" onClick={saveBalance}>Update</Button>
             </div>
             <div className="text-[11px] d-t3 mt-1.5">
-              {state.cashAsOf ? `Snapshot updated ${new Date(state.cashAsOf).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Manual snapshot · never auto-deducted'}
+              {projection.hasSnapshot ? `Snapshot updated ${new Date(state.cashAsOf).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Manual snapshot · never auto-deducted'}
             </div>
           </div>
           <CashForecast projection={projection} />

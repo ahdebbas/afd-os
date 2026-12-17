@@ -72,13 +72,14 @@ html.dark .mobile-app {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 .mobile-app .app-brand {
+  display: none;
   color: var(--ink-2);
   font: 400 12px/1.35 var(--font-body);
   letter-spacing: 0;
   text-transform: none;
 }
 .mobile-app .app-page-title {
-  font: 650 34px/1.08 var(--font-body);
+  font: 650 28px/1.08 var(--font-body);
   letter-spacing: -.035em;
 }
 .mobile-app .app-header-date { font-variant-numeric: tabular-nums; }
@@ -99,209 +100,6 @@ html.dark .mobile-app {
 }
 .mobile-app .app-rail-brand span { color: var(--acc-os); }
 
-.mobile-app .trajectory-home.ios-home {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 16px;
-  padding: 0;
-  color: var(--ink);
-  font-family: var(--font-body);
-}
-.ios-home .trajectory-header { width: 100%; }
-.ios-home .trajectory-wordmark {
-  color: var(--ink-2);
-  font: 600 13px/1.4 var(--font-body);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.ios-home .trajectory-icon-button { width: 44px; height: 44px; border-radius: 12px; }
-.trajectory-home-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-top: -10px;
-}
-.ios-home .trajectory-home-intro .trajectory-date {
-  margin: 0;
-  color: var(--ink-2);
-  font: 14px/1.45 var(--font-body);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.trajectory-home-period { color: var(--ink-3); font-size: 13px; }
-.ios-home .trajectory-pinned {
-  --cp-text: var(--ink);
-  --cp-text-muted: var(--ink-2);
-  --cp-text-soft: var(--ink-3);
-  --cp-border: var(--line);
-  --cp-border-strong: var(--control-line);
-  --cp-surface: var(--surface);
-  --cp-accent: var(--acc-os);
-  --cp-accent-soft: color-mix(in srgb, var(--acc-os) 10%, transparent);
-  --cp-accent-fg: #ffffff;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--acc-os) 7%, var(--surface)), var(--surface) 70%);
-  box-shadow: var(--panel-shadow);
-}
-.ios-home .trajectory-focus {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--acc-os) 3%, var(--bg));
-}
-.ios-home .trajectory-focus .trajectory-pinned { padding: 18px; }
-html.dark .ios-home .trajectory-pinned { --cp-accent-fg: #071321; }
-.ios-home .trajectory-goal-title {
-  min-height: 0;
-  color: var(--ink);
-  font: 600 16px/1.35 var(--font-body);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.ios-home .trajectory-location {
-  min-height: 36px;
-  border-color: var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.ios-home .trajectory-goal-navigation { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-.ios-home .trajectory-goal-arrow {
-  border-color: var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--acc-os);
-}
-.ios-home .trajectory-orbit-wrap { width: min(250px, 100%); margin-top: 6px; }
-.ios-home .trajectory-orbit-value {
-  color: var(--ink);
-  font: 650 58px/1 var(--font-body);
-  letter-spacing: -.055em;
-}
-.ios-home .trajectory-orbit-value small,
-.ios-home .trajectory-orbit-target { color: var(--ink-2); }
-.ios-home .trajectory-orbit-target strong { color: var(--ink); }
-.ios-home .trajectory-currency { color: var(--ink-2); }
-.ios-home .trajectory-gap { color: var(--ink); font-size: 14px; }
-.ios-home .trajectory-goal-source { color: var(--ink-2); font-size: 12px; }
-.ios-home .trajectory-primary {
-  min-height: 52px;
-  padding: 14px 18px;
-  border: 0;
-  border-radius: 13px;
-  background: var(--acc-os);
-  color: #ffffff;
-  font: 600 16px/1.3 var(--font-body);
-}
-html.dark .ios-home .trajectory-primary { color: #071321; }
-.ios-home .trajectory-primary:hover { filter: brightness(.96); }
-.ios-home .trajectory-insight {
-  min-height: 44px;
-  margin: -8px 0 0;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-.trajectory-overview { display: grid; min-width: 0; gap: 12px; }
-.trajectory-overview-title {
-  padding-bottom: 8px;
-  color: var(--ink);
-  font: 600 20px/1.25 var(--font-body);
-  letter-spacing: -.02em;
-}
-.ios-home .trajectory-mini-goals {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.ios-home .trajectory-mini-goal {
-  display: flex;
-  min-height: 126px;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--surface);
-  box-shadow: var(--panel-shadow);
-}
-.ios-home .trajectory-mini-heading {
-  justify-content: space-between;
-  gap: 5px;
-  margin: 0;
-  color: var(--ink-2);
-  font: 500 12px/1.35 var(--font-body);
-}
-.ios-home .trajectory-mini-heading svg { display: block; color: var(--acc-os); }
-.ios-home .trajectory-mini-number {
-  margin-top: 8px;
-  color: var(--ink);
-  font: 650 clamp(20px, 6cqi, 30px)/1.05 var(--font-body);
-  letter-spacing: -.035em;
-}
-.ios-home .trajectory-mini-number small { color: var(--ink-2); font: 500 13px/1.2 var(--font-body); }
-.ios-home .trajectory-financial-number { font-size: clamp(16px, 5cqi, 22px); }
-.ios-home .trajectory-mini-caption {
-  min-height: 0;
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-size: 11px;
-  line-height: 1.35;
-}
-.ios-home .trajectory-bar,
-.ios-home .trajectory-segments { height: 4px; margin-top: 10px; background: var(--track); }
-.ios-home .trajectory-bar span,
-.ios-home .trajectory-segments span.done { background: var(--acc-os); }
-.ios-home .trajectory-portfolio {
-  margin: 4px 0 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--surface);
-}
-.ios-home .trajectory-portfolio-kicker .trajectory-eyebrow {
-  color: var(--ink-2);
-  font: 600 12px/1.35 var(--font-body);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.ios-home .trajectory-source { color: var(--ink-2); font: 12px/1.45 var(--font-body); }
-.ios-home .trajectory-capital-link { margin-top: 6px; }
-.ios-home .trajectory-capital-total {
-  min-width: 0;
-  white-space: nowrap;
-  color: var(--ink);
-  font: 650 clamp(28px, 5cqi, 40px)/1.1 var(--font-body);
-  letter-spacing: -.04em;
-}
-.ios-home .trajectory-capital-breakdown { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.ios-home .trajectory-capital-metric {
-  display: flex;
-  min-width: 0;
-  min-height: 100px;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--bg);
-  text-align: left;
-}
-.ios-home .trajectory-capital-metric .trajectory-mini-number { white-space: nowrap; font-size: clamp(12px, 2cqi, 18px); }
-.ios-home .trajectory-capital-metric .trajectory-mini-caption { overflow-wrap: anywhere; }
-.ios-home .trajectory-energy { min-width: 0; margin: 0; }
-
 .ios-food { --fuel-protein: #8e5000; --fuel-carbs: #0063ce; --fuel-fat: #006878; }
 html.dark .ios-food { --fuel-protein: #ff9f0a; --fuel-carbs: #7db8ff; --fuel-fat: #64d2ff; }
 .ios-food .food-day-picker {
@@ -319,6 +117,22 @@ html.dark .ios-food { --fuel-protein: #ff9f0a; --fuel-carbs: #7db8ff; --fuel-fat
   background: color-mix(in srgb, var(--acc-food) 11%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc-food) 40%, transparent);
 }
+.ios-food {
+  --cp-text: var(--ink);
+  --cp-text-muted: var(--ink-2);
+  --cp-text-soft: var(--ink-3);
+  --cp-border: var(--line);
+  --cp-surface: var(--surface);
+  --cp-accent: var(--acc-food);
+  --cp-accent-soft: color-mix(in srgb, var(--acc-food) 9%, var(--surface));
+  --cp-danger: var(--down);
+}
+.food-categories { display: flex; flex-wrap: wrap; gap: 8px; }
+.food-categories > button { min-height: 44px; }
+.food-plate-sheet { --acc: var(--acc-food); }
+.food-portion-sheet .food-portion-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.food-portion-sheet .food-portion-custom { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.food-portion-sheet .food-portion-custom > input { grid-column: 1 / -1; }
 .ios-food .food-workspace { gap: 20px; }
 .ios-food .food-main,
 .ios-food .food-support { gap: 16px; }
@@ -384,13 +198,12 @@ html.dark .ios-food .food-composer-send:not(:disabled) { color: #1c1c1e; }
   letter-spacing: -.02em;
   text-transform: none;
 }
-.ios-food .food-empty {
-  padding: 20px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--bg);
-}
-.ios-food .food-journal-entry { padding-block: 13px; border-bottom: 1px solid var(--line); }
+.ios-food .food-journal-entry { align-items: flex-start; padding-block: 13px; border-bottom: 1px solid var(--line); }
+.ios-food .food-journal-content > div:first-child { align-items: baseline; }
+.ios-food .food-journal-content :is(h3, p) { white-space: normal; overflow-wrap: anywhere; }
+.ios-food .food-trend-heading { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ios-food .food-trend-legend { flex-wrap: wrap; justify-content: flex-start; gap: 8px 12px; }
+.ios-food .food-trend-legend > span { white-space: nowrap; }
 .ios-food .food-hero {
   padding: 20px;
   border: 1px solid var(--line);
@@ -403,21 +216,78 @@ html.dark .ios-food .food-composer-send:not(:disabled) { color: #1c1c1e; }
 .ios-food .food-fuel-macro-value,
 .ios-food .food-fuel-label { color: var(--ink-2); }
 .ios-food .food-fuel-kicker { font: 600 12px/1.4 var(--font-body); letter-spacing: 0; text-transform: none; }
-.ios-food .food-fuel-body { grid-template-columns: minmax(126px, 144px) minmax(0, 1fr); gap: 12px; }
-.ios-food .food-fuel-kcal { color: var(--ink); font: 650 32px/1 var(--font-body); }
-.ios-food .food-fuel-macros { gap: 16px; }
-.ios-food .food-fuel-macro-id { font-size: 12px; }
+.ios-food .food-fuel-body { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 0; justify-items: stretch; }
+.ios-food .food-fuel-energy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-width: 0; }
+.ios-food .food-fuel-kicker { grid-column: 1; }
+.ios-food .food-energy-line { display: flex; grid-column: 2; grid-row: 1 / span 2; align-items: baseline; gap: 6px; min-width: 0; }
+.ios-food .food-fuel-kcal { color: var(--cp-text); font: 650 28px/1.1 var(--font-body); }
+.ios-food .food-energy-line.down .food-fuel-kcal { color: var(--cp-danger); }
+.ios-food .food-fuel-label { margin: 0; font-size: 12px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.ios-food .food-fuel-intake { grid-column: 1; color: var(--cp-text-muted); font-size: 11px; }
+.ios-food .food-fuel-track { grid-column: 1 / -1; margin-top: 6px; }
+.ios-food .food-fuel-macros { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.ios-food .food-fuel-macro { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+.ios-food .food-fuel-macro-top { flex-direction: column; align-items: flex-start; gap: 4px; }
+.ios-food .food-fuel-macro-id { font-size: 12px; gap: 4px; }
 .ios-food .food-fuel-macro-value { font-size: 11px; }
-.ios-food .food-presets .food-link { color: var(--acc-food); font-size: 13px; font-weight: 600; }
-.ios-food .food-plates-rail { gap: 10px; margin-inline: 0; }
+.ios-food .food-presets .food-link { min-height: 44px; padding: 8px 12px; border-radius: 10px; color: var(--cp-accent); font: 600 13px/1.4 var(--font-body); letter-spacing: 0; text-transform: none; }
+.ios-food .food-energy-details { margin-top: 12px; border-top: 1px solid var(--cp-border); }
+.ios-food .food-energy-details > summary { min-height: 44px; padding-block: 12px; color: var(--cp-text-muted); font-size: 12px; cursor: pointer; }
+.ios-food .food-energy-details > div { margin-top: 0; padding-top: 8px; border-top: 0; }
+.ios-food .food-presets .food-recent { margin-bottom: 16px; }
+.ios-food .food-presets .food-recent h2 { color: var(--cp-text-muted); font-size: 12px; font-weight: 500; }
+.ios-food .food-presets .food-recent > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; overflow: visible; padding: 0; }
+.ios-food .food-presets .food-recent button { min-width: 0; overflow-wrap: anywhere; }
+.ios-food .food-presets { container: plates / inline-size; }
+.ios-food .food-plate-categories { margin-bottom: 16px; }
+.ios-food .food-plate-categories button { padding: 8px 12px; font-size: 13px; }
+.ios-food .food-plates-rail { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; margin: 0; padding: 0; }
 .ios-food .food-preset-card {
-  padding: 11px;
-  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--cp-border);
   border-radius: 13px;
-  background: var(--surface);
+  background: var(--cp-surface);
 }
-.ios-food .food-preset-card > button:first-of-type > div:last-child { font: 600 14px/1.3 var(--font-body); }
-.ios-food .food-preset-foot { font: 12px/1.4 var(--font-body); }
+.ios-food .food-preset-add { display: flex; flex: 1; flex-direction: column; gap: 12px; width: 100%; padding: 14px; border-radius: 12px; text-align: left; }
+.ios-food .food-preset-heading { display: grid; grid-template-columns: 36px minmax(0, 1fr) 16px; align-items: center; gap: 10px; min-height: 44px; }
+.ios-food .food-preset-heading .food-plate { width: 36px; height: 36px; }
+.ios-food .food-preset-name { color: var(--cp-text); font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.ios-food .food-preset-add-icon { color: var(--cp-accent); }
+.ios-food .food-preset-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.ios-food .food-preset-macros > span { display: flex; flex-direction: column; gap: 2px; color: var(--cp-text-muted); font-size: 11px; }
+.ios-food .food-preset-macros b { color: var(--cp-text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ios-food .food-preset-foot { min-height: 50px; margin-inline: 14px; padding-block: 4px; border-top: 1px solid var(--cp-border); font: 12px/1.4 var(--font-body); }
+.ios-food .food-preset-calories { color: var(--cp-text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ios-food .food-preset-calories small { color: var(--cp-text-muted); font-size: 12px; font-weight: 400; }
+.ios-food :is(.food-portion-btn, .food-preset-delete) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 88px; height: 44px; padding-inline: 10px; border-radius: 8px; background: var(--cp-accent-soft); color: var(--cp-accent); font-size: 12px; }
+.ios-food .food-preset-delete { color: var(--cp-danger); background: transparent; }
+.ios-food .food-plates-empty { padding-block: 8px; }
+@container plates (max-width: 440px) {
+  .ios-food .food-preset-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .ios-food .food-preset-add { gap: 10px; padding: 12px; }
+  .ios-food .food-preset-heading { grid-template-columns: minmax(0, 1fr) 16px; gap: 6px; }
+  .ios-food .food-preset-heading .food-plate { display: none; }
+  .ios-food .food-preset-foot { flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; margin: 0; padding: 12px 12px 12px 0; border: 0; }
+}
+@container plates (max-width: 260px) {
+  .ios-food .food-preset-card { display: flex; }
+  .ios-food .food-preset-foot { flex-direction: row; align-items: center; justify-content: space-between; margin-inline: 12px; padding: 4px 0; border-top: 1px solid var(--cp-border); }
+}
+@container module (max-width: 300px) {
+  .ios-food .food-fuel-energy { grid-template-columns: minmax(0, 1fr); }
+  .ios-food .food-energy-line { grid-column: 1; grid-row: auto; }
+  .ios-food .food-fuel-macro-id svg { display: none; }
+}
+@container module (min-width: 680px) {
+  .ios-food .food-fuel-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); align-items: end; gap: 28px; }
+  .ios-food .food-fuel-macro-top { flex-direction: row; align-items: center; }
+  .ios-food .food-entry-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 16px; }
+  .ios-food .food-composer { margin-top: 0; }
+  .ios-food .food-review-form { grid-column: 1 / -1; }
+}
 
 .mobile-app .screen-scroll { background: var(--bg); }
 .mobile-app .mono {
@@ -449,7 +319,7 @@ body:has(.mobile-app) .sheet-viewport button.acc-chip {
   background: color-mix(in srgb, var(--acc) 12%, var(--surface));
   color: var(--acc);
 }
-.mobile-app :is(.fitness-next-exercise, .cash-forecast, .cash-month-card) {
+.mobile-app :is(.fitness-next-exercise, .cash-month-card) {
   border-radius: 14px;
 }
 .mobile-app .fitness-next-exercise {
@@ -458,10 +328,178 @@ body:has(.mobile-app) .sheet-viewport button.acc-chip {
 }
 .mobile-app .cash-balance,
 .mobile-app .finance-total { font-variant-numeric: tabular-nums; }
-.mobile-app .cash-overview { background: linear-gradient(180deg, color-mix(in srgb, var(--acc-cash) 5%, var(--surface)), var(--surface) 44%); }
-.mobile-app .finance-overview { background: linear-gradient(180deg, color-mix(in srgb, var(--acc-fin) 5%, var(--surface)), var(--surface) 44%); }
+.mobile-app .cash-overview { background: var(--surface); }
+/* Shared section-label voice: sentence case, no bullet. */
+.mobile-app .ui-label { color: var(--ink-2); font: 600 13px/1.4 var(--font-body); letter-spacing: 0; text-transform: none; }
+.mobile-app .ui-label-dot { display: none; }
+/* Cash: one hero figure; the forecast is a quiet supporting section, not a second card. */
+.mobile-app .cash-forecast { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); border-radius: 0; }
+.mobile-app .cash-forecast-result > strong { font-size: clamp(22px, 7cqi, 28px); }
+.mobile-app .cash-forecast-result > small { font-size: 13px; }
+.mobile-app .cash-forecast-details { gap: 0; margin-top: 12px; }
+.mobile-app .cash-forecast-details > div { padding: 0 12px 0 0; border: 0; border-radius: 0; background: none; }
+.mobile-app .cash-forecast-details > div + div { padding: 0 0 0 16px; border-left: 1px solid var(--line); }
+.mobile-app .cash-forecast-details dt { font-size: 13px; }
+.mobile-app .cash-forecast-details dd { font-size: 16px; }
+.mobile-app .cash-forecast-note { font-size: 12px; }
+.mobile-app .finance-layout {
+  --cp-text: var(--ink);
+  --cp-text-muted: var(--ink-2);
+  --cp-text-soft: var(--ink-3);
+  --cp-border: var(--line);
+  --cp-surface: var(--surface);
+  --cp-accent: var(--acc-fin);
+  --cp-funds: var(--acc-fit);
+  --cp-property: var(--ink-3);
+}
+.mobile-app .finance-overview { container: finance-hero / inline-size; background: var(--cp-surface); }
+.mobile-app .finance-overview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+.mobile-app .finance-overview-heading h2 { color: var(--cp-text); font-size: 15px; font-weight: 600; }
+.mobile-app .finance-sync { min-height: 44px; padding: 0 4px; border-radius: 8px; font-size: 11px; }
+.mobile-app .finance-sync-time { color: var(--cp-text-muted); }
+.mobile-app .finance-overview-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.mobile-app .finance-balance-stack { container-type: inline-size; display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mobile-app .finance-currency { color: var(--cp-text-muted); font-size: 11px; line-height: 1.4; }
+.mobile-app .finance-balance-stack .finance-total { font-size: clamp(18px, calc(150cqi / var(--value-chars, 12)), 48px); line-height: 1.1; }
+.mobile-app .finance-balance-stack .module-description { margin-top: 6px; font-size: 12px; line-height: 1.5; }
+.mobile-app .finance-allocation { min-width: 0; }
+.mobile-app .finance-allocation h3 { color: var(--cp-text-muted); font-size: 12px; font-weight: 500; }
+.mobile-app .finance-allocation-bar { display: flex; gap: 3px; height: 7px; margin: 12px 0 16px; overflow: hidden; border-radius: 4px; background: var(--cp-border); }
+.mobile-app .finance-allocation-bar > span { flex-basis: 0; min-width: 0; border-radius: 2px; }
+.mobile-app .finance-allocation-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mobile-app .finance-allocation-list > div { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; min-width: 0; padding-left: 9px; border-left: 2px solid var(--asset-color); }
+.mobile-app .finance-allocation-list dt { min-width: 0; color: var(--cp-text-muted); font-size: 12px; line-height: 1.4; }
+.mobile-app .finance-allocation-list dd { display: flex; flex-direction: column; gap: 3px; color: var(--cp-text); font-size: clamp(10px, calc(145cqi / var(--asset-chars, 10)), 16px); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.3; }
+.mobile-app .finance-allocation-list small { color: var(--cp-text-soft); font-size: 11px; font-weight: 400; }
+.mobile-app .finance-workspace { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+.mobile-app .finance-main,
+.mobile-app .finance-support { display: contents; }
+.mobile-app .finance-workspace [aria-label="Market value change"] { order: 0; }
+.mobile-app .finance-workspace [aria-label="Trading"] { order: 1; }
+.mobile-app .finance-funds { order: 2; }
+.mobile-app .finance-workspace [aria-label="Real estate"] { order: 3; }
+.mobile-app .finance-funds-empty { padding-block: 12px; color: var(--cp-text-muted); font-size: 13px; line-height: 1.5; }
+@container finance-hero (min-width: 280px) {
+  .mobile-app .finance-allocation-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .mobile-app .finance-allocation-list > div { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; }
+  .mobile-app .finance-allocation-list dd { text-align: left; }
+}
+@container finance-hero (min-width: 680px) {
+  .mobile-app .finance-overview-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 28px; }
+}
+@container module (min-width: 680px) {
+  .mobile-app .finance-workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .mobile-app .finance-main,
+  .mobile-app .finance-support { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: start; gap: 20px; }
+  .mobile-app .finance-support > * { min-width: 0; }
+}
 .mobile-app .food-journal-entry,
 .mobile-app .workout-exercise-row { border-color: var(--line); }
+.mobile-app .food-logbook { container: journal / inline-size; }
+.mobile-app .food-delete { opacity: 1; background: var(--chip); color: var(--ink-2); border-radius: 10px; }
+.mobile-app .fitness-workspace { grid-template-columns: minmax(0, 1fr); }
+.mobile-app .fitness-console { container: workout / inline-size; }
+.mobile-app .fitness-exercises { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.mobile-app .fitness-table-heading > div:last-child { display: none; }
+.mobile-app .fitness-exercises .workout-exercise-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 72px;
+  grid-template-areas: "completion name weight" ". history target";
+  align-items: start;
+  align-content: start;
+  gap: 6px 10px;
+}
+.mobile-app .fitness-exercises :is(.workout-exercise-identity, .workout-exercise-copy, .workout-exercise-prescription) { display: contents; }
+.mobile-app .fitness-exercises .workout-exercise-toggle { grid-area: completion; }
+.mobile-app .fitness-exercises .workout-exercise-swap {
+  grid-area: name;
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding-block: 0;
+  overflow-wrap: anywhere;
+}
+.mobile-app .fitness-exercises .workout-exercise-swap > span { min-width: 0; }
+.mobile-app .fitness-exercises .workout-exercise-swap > svg { flex: none; color: var(--ink-3); }
+.mobile-app .fitness-exercises .workout-exercise-history { grid-area: history; margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.mobile-app .fitness-exercises .workout-exercise-target { grid-area: target; width: auto; padding: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.mobile-app .fitness-exercises .workout-exercise-target > span { font-size: 11px; }
+.mobile-app .fitness-exercises .workout-weight { grid-area: weight; width: 72px; height: 44px; min-height: 44px; margin: 0; padding: 0 8px; }
+.mobile-app .fitness-exercises .workout-exercise-complete { margin-inline: 0; padding-inline: 0; }
+@container workout (min-width: 680px) {
+  .mobile-app .fitness-exercises { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .mobile-app .fitness-exercises .workout-exercise-row { border-top: 1px solid var(--line); padding-block: 16px; }
+}
+.mobile-app .cash-payment-row { align-items: start; }
+.mobile-app .cash-next-payment { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; }
+.mobile-app .cash-next-payment > div { display: contents; }
+.mobile-app .cash-next-payment > div > span { grid-area: 1 / 2 / 2 / 4; margin: 0; }
+.mobile-app .cash-next-payment > div > strong { grid-area: 2 / 2; line-height: 1.4; }
+.mobile-app .cash-next-payment > strong { grid-area: 2 / 3; line-height: 1.4; }
+.mobile-app .cash-next-payment > svg { grid-area: 2 / 1; }
+.mobile-app .fitness-body { container: body-metrics / inline-size; }
+.mobile-app .fitness-body-heading,
+.mobile-app .fitness-body-summary { flex-wrap: wrap; gap: 12px; }
+.mobile-app .fitness-body-summary > div:last-child { min-width: 120px; }
+.mobile-app .day-chip { flex-basis: 44px; min-width: 44px; }
+.mobile-app .date-navigator-heading input { min-height: 44px; font-size: 16px; background: var(--field); color: var(--ink); }
+.mobile-app :is(.cash-overview, .finance-overview) { container-type: inline-size; }
+.mobile-app :is(.cash-balance, .finance-total) {
+  font-size: clamp(18px, calc(150cqi / var(--value-chars, 12)), 44px);
+  white-space: nowrap;
+}
+.mobile-app .finance-funds-heading { flex-wrap: wrap; gap: 8px; }
+.mobile-app .cash-section-heading { flex-wrap: wrap; gap: 8px; }
+.mobile-app .cash-commitments {
+  container: commitments / inline-size;
+  --cp-text: var(--ink);
+  --cp-text-muted: var(--ink-2);
+  --cp-border: var(--line);
+  --cp-surface-soft: var(--chip);
+  --cp-success: var(--up);
+}
+.mobile-app .cash-commitments-title { color: var(--cp-text); font: 600 14px/1.4 var(--font-body); letter-spacing: 0; }
+.mobile-app .cash-commitment-toolbar { justify-content: flex-start; padding-bottom: 4px; }
+.mobile-app .cash-commitment-toolbar button { padding-left: 0; border: 0; background: transparent; }
+.mobile-app .cash-commitment-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 4px; align-items: center; padding: 12px 0; }
+.mobile-app .cash-commitment-info { grid-area: 1 / 1; min-width: 0; }
+.mobile-app .cash-commitment-name { color: var(--cp-text); font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.mobile-app .cash-commitment-details { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; color: var(--cp-text-muted); font-size: 12px; line-height: 1.45; }
+.mobile-app .cash-commitment-details span:first-child { font-variant-numeric: tabular-nums; }
+.mobile-app .cash-commitment-row > .cash-coverage-control,
+.mobile-app .cash-commitment-row > .cash-coverage-control > .cash-coverage-heading { display: contents; }
+.mobile-app .cash-commitment-row .cash-coverage-status { grid-area: 2 / 1; display: flex; align-items: baseline; gap: 6px; color: var(--cp-text-muted); font-size: 12px; line-height: 1.45; }
+.mobile-app .cash-commitment-row .cash-coverage-status::before { content: ''; flex: 0 0 5px; height: 5px; border-radius: 50%; background: var(--cp-text-muted); }
+.mobile-app .cash-commitment-row .cash-coverage-status[data-covered="true"]::before { background: var(--cp-success); }
+.mobile-app .cash-commitment-row > .cash-commitment-edit,
+.mobile-app .cash-commitment-row > .cash-coverage-control > .cash-coverage-heading > .cash-tool {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cp-text-muted);
+}
+.mobile-app .cash-commitment-row > .cash-commitment-edit { grid-area: 1 / 3 / 3 / 4; }
+.mobile-app .cash-commitment-row > .cash-coverage-control > .cash-coverage-heading > .cash-tool { grid-area: 1 / 2 / 3 / 3; }
+.mobile-app .cash-commitment-row .cash-coverage-picker { grid-column: 1 / -1; margin-top: 8px; }
+@container journal (max-width: 440px) {
+  .mobile-app .food-journal-entry { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 8px 12px; }
+  .mobile-app .food-journal-content { grid-column: 2; }
+  .mobile-app .food-journal-actions { grid-column: 2; justify-self: end; }
+}
+@container commitments (max-width: 250px) {
+  .mobile-app .cash-commitment-info { grid-column: 1 / -1; }
+  .mobile-app .cash-commitment-row .cash-coverage-status { grid-column: 1 / -1; }
+  .mobile-app .cash-commitment-row > .cash-commitment-edit { grid-area: 3 / 3; }
+  .mobile-app .cash-commitment-row > .cash-coverage-control > .cash-coverage-heading > .cash-tool { grid-area: 3 / 2; }
+}
+@container body-metrics (max-width: 280px) {
+  .mobile-app .fitness-body-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .mobile-app .today-flagship { padding: 0; }
 .mobile-app .today-head { padding: 0 0 16px; }
 .mobile-app .today-eyebrow { font: 650 30px/1.1 var(--font-body); letter-spacing: -.035em; }
@@ -472,34 +510,29 @@ body:has(.mobile-app) .sheet-viewport .sheet-panel {
   color: var(--ink);
   box-shadow: var(--panel-shadow);
 }
+body:has(.mobile-app) .sheet-viewport .mono {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-native-app] body:has(.mobile-app) .sheet-viewport {
+  --sheet-top-clearance: max(12px, env(safe-area-inset-top, 0px));
+  --sheet-bottom-clearance: max(12px, env(safe-area-inset-bottom, 0px));
+}
+html[data-native-app] body:has(.mobile-app) .sheet-viewport .sheet-panel {
+  max-height: calc(var(--sheet-height, 100dvh) - var(--sheet-top-clearance) - var(--sheet-bottom-clearance));
+}
+@media (max-width: 799px) {
+  html[data-native-app] body:has(.mobile-app) .sheet-frame {
+    left: calc((100% - max(12px, env(safe-area-inset-right, 0px)) + max(12px, env(safe-area-inset-left, 0px))) / 2);
+    bottom: var(--sheet-bottom-clearance);
+    max-width: min(448px, calc(100% - max(12px, env(safe-area-inset-right, 0px)) - max(12px, env(safe-area-inset-left, 0px))));
+  }
+}
 
 @container shell (min-width: 800px) {
-  .mobile-app .trajectory-home.ios-home {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-    gap: 18px 20px;
-    align-items: stretch;
-  }
-  .ios-home .trajectory-header,
-  .trajectory-home-intro { grid-column: 1 / -1; }
-  .ios-home .trajectory-focus { grid-column: 1; grid-row: 3 / span 2; }
-  .ios-home .trajectory-focus > * { grid-column: auto; grid-row: auto; }
-  .ios-home .trajectory-overview {
-    grid-column: 2;
-    grid-row: 3;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-  }
-  .ios-home .trajectory-overview > * { grid-column: auto; grid-row: auto; }
-  .ios-home .trajectory-mini-goals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ios-home .trajectory-portfolio { grid-column: 2; grid-row: 4; }
-  .ios-home .trajectory-energy { grid-column: 1 / -1; grid-row: 5; }
-  .ios-home .trajectory-orbit-wrap { width: min(250px, 100%); }
-  .ios-home .trajectory-capital-metric .trajectory-mini-number { font-size: clamp(12px, 1.8cqi, 17px); }
-  .ios-food .food-workspace {
-    grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
-  }
-  .ios-food .food-fuel-body { grid-template-columns: minmax(126px, 144px) minmax(0, 1fr); }
   .mobile-app .app-header { grid-area: 1 / 1; padding-inline: max(24px, env(safe-area-inset-left)) 24px; }
   .mobile-app .app-workspace { grid-area: 2 / 1; }
   .mobile-app .mobile-dock-rail {
@@ -513,46 +546,86 @@ body:has(.mobile-app) .sheet-viewport .sheet-panel {
   .mobile-app .mobile-dock-rail .dock-btn { flex: none; min-height: 64px; }
 }
 
-@container shell (max-width: 799px) {
-  .mobile-app .trajectory-home.ios-home { gap: 14px; }
-  .ios-home .trajectory-focus .trajectory-pinned { padding: 18px; }
-  .ios-home .trajectory-orbit-wrap { width: min(230px, 100%); margin-top: 2px; }
-  .ios-home .trajectory-mini-goals,
-  .ios-home .trajectory-focus,
-  .ios-home .trajectory-portfolio,
-  .ios-home .trajectory-energy { grid-column: auto; grid-row: auto; }
-  .ios-home .trajectory-portfolio { grid-template-columns: minmax(0, 1fr); }
-  .ios-home .trajectory-capital-primary { min-width: 0; }
-  .ios-home .trajectory-capital-total { font-size: clamp(26px, 6cqi, 38px); }
-  .ios-food .food-workspace { display: flex; flex-direction: column; }
-  .ios-food .food-main,
-  .ios-food .food-support { display: contents; }
-  .ios-food .food-entry-panel { order: 0; }
-  .ios-food .food-hero { order: 1; }
-  .ios-food .food-recent { order: 2; }
-  .ios-food .food-logbook { order: 3; }
-  .ios-food .food-presets { order: 4; }
-  .ios-food .food-workspace .food-support > :last-child { order: 5; }
-}
-@container shell (max-width: 400px) {
-  .ios-home .trajectory-capital-breakdown { grid-template-columns: minmax(0, 1fr); }
-}
-@container shell (max-width: 799px) {
-  @container module (min-width: 680px) {
-    .ios-food .food-workspace {
-      display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
-    }
-    .ios-food .food-main,
-    .ios-food .food-support { display: grid; }
-  }
-}
 @media (max-width: 540px) {
-  .mobile-app .app-page-title { font-size: 30px; }
   .ios-food .food-entry-panel { padding: 18px; }
-  .ios-food .food-fuel-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .ios-food .food-fuel-macros { width: 100%; }
 }
 @media (min-width: 800px) {
   .mobile-app { grid-template-columns: minmax(0, 1fr) calc(96px + max(8px, env(safe-area-inset-right, 0px))); }
+  html[data-native-app] .mobile-app { grid-template-columns: minmax(0, 1fr) 104px; }
+}
+
+html[data-native-app] .mobile-app {
+  /* UIKit exposes the Duo's status cluster as a side inset, not a rectangle. */
+  --native-status-clearance: max(env(safe-area-inset-top, 0px), calc(env(safe-area-inset-right, 0px) * 2));
+}
+html[data-native-app] .mobile-app .app-workspace .screen-scroll {
+  padding-right: 20px;
+}
+@media (min-width: 800px) {
+  html[data-native-app] .mobile-app .app-workspace .screen-scroll {
+    padding-right: 24px;
+  }
+}
+@container shell (min-width: 800px) {
+  html[data-native-app] .mobile-app .mobile-dock-rail {
+    flex-direction: column;
+    min-height: 0;
+    padding: max(20px, var(--native-status-clearance)) 8px max(16px, env(safe-area-inset-bottom)) 8px;
+  }
+  html[data-native-app] .mobile-app .mobile-dock-rail:not(.hidden) { display: flex; }
+  html[data-native-app] .mobile-app .mobile-dock-rail .dock-track {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  html[data-native-app] .mobile-app .mobile-dock-rail .dock-btn {
+    height: auto;
+  }
+}
+@media (max-width: 799px) {
+  /* Leave room above the folded rail for the expanded call/status cluster. */
+  html[data-native-app] .mobile-app {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) max(80px, env(safe-area-inset-right, 0px));
+  }
+  html[data-native-app] .mobile-app .app-header {
+    min-height: 0;
+    padding: max(10px, env(safe-area-inset-top, 0px)) 16px 10px max(16px, env(safe-area-inset-left, 0px));
+  }
+  html[data-native-app] .mobile-app .island-idle { min-height: 44px; gap: 8px; flex-wrap: nowrap; }
+  html[data-native-app] .mobile-app .island-idle > div:last-child { flex: 0 0 auto; }
+  html[data-native-app] .mobile-app .island-shell { min-height: 44px; }
+  html[data-native-app] .mobile-app .app-brand,
+  html[data-native-app] .mobile-app .app-header-date { display: none; }
+  html[data-native-app] .mobile-app .app-page-title { font-size: 28px; }
+  html[data-native-app] .mobile-app .app-workspace .screen-scroll {
+    padding: 14px 16px max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  html[data-native-app] .mobile-app .mobile-dock-rail {
+    grid-area: 1 / 2 / 3 / 3;
+    min-height: 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: max(12px, env(safe-area-inset-top, 0px), calc(env(safe-area-inset-right, 0px) * 3)) 8px max(16px, env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-left: 1px solid var(--line);
+  }
+  html[data-native-app] .mobile-app .mobile-dock-rail:not(.hidden) { display: flex; }
+  html[data-native-app] .mobile-app .mobile-dock-rail .app-rail-brand { display: none; }
+  html[data-native-app] .mobile-app .mobile-dock-rail .dock-track {
+    flex-direction: column;
+    flex: 0 1 auto;
+    align-items: stretch;
+    justify-content: start;
+    min-height: 0;
+    height: auto;
+    gap: 8px;
+    overflow-y: auto;
+  }
+  html[data-native-app] .mobile-app .mobile-dock-rail .dock-btn {
+    flex: none;
+    height: auto;
+    min-height: 54px;
+    padding-inline: 2px;
+  }
+  html[data-native-app] .mobile-app :is(.food-entry-panel, .food-hero, .food-presets, .food-logbook) { padding: 14px; }
+  html[data-native-app] .mobile-app :is(.food-workspace, .food-review) { gap: 12px; }
 }

@@ -3,9 +3,10 @@ import { RefreshCw, Settings2, Check } from 'lucide-react'
 import { FINANCE as DEFAULT_FINANCE, ETF_SYMBOL, holdingValue, holdingPerf, propertyTotal, reconcileFinance, sarwaTotal, usd } from '../../data'
 import { useQuotes, useQuotesMeta } from '../../quotes'
 import { usePersistentState } from '../../hooks'
-import { Card, Stat, DataTable, Badge, Button, IconButton, NumberFlow } from '../primitives'
+import { Card, DataTable, Badge, Button, IconButton } from '../primitives'
 import Trading from '../../Trading'
 import RealEstate from '../../RealEstate'
+import MarketChange from '../../MarketChange'
 
 const ALLOC_COLORS = ['var(--d-accent)', 'var(--d-up)', 'var(--d-warn)', 'var(--d-text-3)', 'var(--d-accent-line)', 'var(--d-border-strong)']
 
@@ -33,7 +34,6 @@ export default function FinancePage() {
 
   const live = q?.MSFT
   const price = live?.price ?? msft.price
-  const dayChangePct = live ? live.changePct : msft.dayChangePct
   const msftValue = msft.shares * price
   const sarwaValue = sarwaTotal(sarwa, q)
   const tradeValue = sarwaTotal(FINANCE.sarwaTrade, q)
@@ -75,21 +75,23 @@ export default function FinancePage() {
 
   return (
     <div className="d-enter space-y-4">
-      {/* Net worth header */}
-      <Card>
-        <div className="flex items-start justify-between gap-4">
-          <Stat label="Net worth" value={<NumberFlow value={total} format={usd} />} delta={dayChangePct} sub="vs MSFT day move" />
-          <Button size="sm" variant="outline" icon={RefreshCw} onClick={refresh} disabled={status === 'loading'}>
+      <div className="d-finance-brief">
+      <Card className="d-portfolio">
+        <div className="d-portfolio-head">
+          <h2>Tracked assets</h2>
+          <Button size="sm" variant="outline" icon={RefreshCw} onClick={refresh} disabled={status === 'loading'} aria-label="Refresh market data">
             {SYNC[status] ?? 'Offline'}{syncedAt && status !== 'loading' ? ` · ${new Date(syncedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : ''}
           </Button>
         </div>
+        <div className="d-portfolio-total d-num">{usd(total)}</div>
+        <p className="d-t2 text-[13px] mt-1">Stocks, funds and property. Cash is tracked separately.</p>
         <div className="mt-5">
           <div className="flex h-2 rounded-full overflow-hidden gap-[3px]">
             {allocations.map(a => (
-              <div key={a.key} style={{ width: `${(a.value / total) * 100}%`, background: a.color }} />
+              <div key={a.key} style={{ width: `${total > 0 ? (a.value / total) * 100 : 0}%`, background: a.color }} />
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-4">
+          <div className="d-portfolio-allocation">
             {allocations.map(a => (
               <div key={a.key} className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[13px] d-t2"><span className="w-2 h-2 rounded-[3px]" style={{ background: a.color }} />{a.key}</span>
@@ -99,6 +101,8 @@ export default function FinancePage() {
           </div>
         </div>
       </Card>
+      <MarketChange finance={FINANCE} quotes={q} status={status} syncedAt={syncedAt} desktop />
+      </div>
 
       <Trading finance={FINANCE} setFinance={setFinance} quotes={q} status={status} syncedAt={syncedAt} desktop />
 

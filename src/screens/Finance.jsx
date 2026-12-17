@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { TrendingUp, TrendingDown, RefreshCw, Settings2, Check, Activity } from 'lucide-react'
+import { TrendingUp, TrendingDown, RefreshCw, Settings2, Check } from 'lucide-react'
 import { FINANCE as DEFAULT_FINANCE, ETF_SYMBOL, holdingValue, holdingPerf, propertyTotal, reconcileFinance, sarwaTotal, usd } from '../data'
-import { Label, Odometer } from '../ui'
+import { Label } from '../ui'
 import { useQuotes, useQuotesMeta } from '../quotes'
 import { usePersistentState } from '../hooks'
-import { buildCapitalPulse, buildFinanceSnapshot, toMarketSnapshot } from '../financePerformance'
+import MarketChange from '../MarketChange'
 import Trading from '../Trading'
 import RealEstate from '../RealEstate'
 
@@ -21,7 +21,6 @@ const SYNC = {
 export default function Finance() {
   const [savedFinance, setFinance] = usePersistentState('afd-finance', DEFAULT_FINANCE, v => v && typeof v === 'object')
   const FINANCE = useMemo(() => reconcileFinance(savedFinance), [savedFinance])
-  const [snapshots, setSnapshots] = usePersistentState('afd-finance-snapshots', [], Array.isArray)
   const [editMode, setEditMode] = useState(false)
   const { msft, sarwa } = FINANCE
   const q = useQuotes()
@@ -31,35 +30,22 @@ export default function Finance() {
   const price = live?.price ?? msft.price
   const msftValue = msft.shares * price
   // Any live ETF quote drives the Sarwa valuation; otherwise the recorded total.
-  const etfLive = sarwa.holdings.some(h => q?.[ETF_SYMBOL[h.ticker]])
+  const etfQuoted = sarwa.holdings.some(h => q?.[ETF_SYMBOL[h.ticker]])
   const sarwaValue = sarwaTotal(sarwa, q)
   const tradeValue = sarwaTotal(FINANCE.sarwaTrade, q)
   const tradingValue = msftValue + tradeValue
   const propertyValue = propertyTotal(FINANCE)
   const total = msftValue + sarwaValue + tradeValue + propertyValue
-  const financeSnapshot = useMemo(() => buildFinanceSnapshot({
-    finance: FINANCE, quotes: q, quoteStatus: status, syncedAt,
-  }), [FINANCE, q, status, syncedAt])
-  const marketSnapshot = useMemo(() => toMarketSnapshot(financeSnapshot), [financeSnapshot])
-  const capitalPulse = useMemo(() => buildCapitalPulse(snapshots, marketSnapshot), [snapshots, marketSnapshot])
-  const comparisons = capitalPulse.comparisons.filter((comparison, index, all) => all.findIndex(item => item.baselineDate === comparison.baselineDate) === index)
-  const signedUsd = value => `${value > 0 ? '+' : value < 0 ? '-' : ''}${usd(Math.abs(value))}`
-  const periodDate = value => new Date(`${value}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  const assets = [
+    { id: 'trading', name: 'Trading', value: tradingValue, color: 'var(--cp-accent)' },
+    { id: 'funds', name: 'Sarwa Invest', value: sarwaValue, color: 'var(--cp-funds)' },
+    { id: 'property', name: 'Property', value: propertyValue, color: 'var(--cp-property)' },
+  ].map(asset => ({ ...asset, amount: usd(asset.value).replace(/^USD\s*/, '') }))
+  const formattedTotal = usd(total).replace(/^USD\s*/, '')
 
   useEffect(() => {
     setFinance(reconcileFinance)
   }, [setFinance])
-
-  useEffect(() => {
-    if (status !== 'live' || !syncedAt) return
-    const timer = window.setTimeout(() => {
-      setSnapshots(previous => [
-        ...previous.filter(item => item.date !== marketSnapshot.date),
-        marketSnapshot,
-      ].sort((a, b) => a.date.localeCompare(b.date)).slice(-400))
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [marketSnapshot, setSnapshots, status, syncedAt])
 
   // Update a Sarwa holding's unit count (edit mode); value re-derives from live quotes.
   const setUnits = (ticker, val) => setFinance({
@@ -69,70 +55,62 @@ export default function Finance() {
 
   return (
     <div className="module-layout finance-layout space-y-4" style={{ '--acc': 'var(--acc-fin)' }}>
-      <div className="finance-summary">
-      <section className="panel p-6 finance-overview">
-        <div className="flex items-center justify-between mb-3">
-          <Label>Tracked assets</Label>
-        </div>
-        <Odometer value={total} format={usd} className="finance-total display text-[58px] font-bold tracking-tight t1" />
-        <p className="module-description">Stocks, funds and property. Cash is tracked separately.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <span className="acc-chip rounded-lg px-3 py-1.5 mono text-[10px]">TRADING {usd(tradingValue)}</span>
-          <span className="chip rounded-lg px-3 py-1.5 mono text-[10px] t2">SARWA INVEST {usd(sarwaValue)}</span>
-          <span className="chip rounded-lg px-3 py-1.5 mono text-[10px] t2">PROPERTY {usd(propertyValue)}</span>
-        </div>
+      <section className="panel p-6 finance-overview" aria-label="Portfolio overview">
+        <div className="finance-overview-heading">
+        <h2>Tracked assets</h2>
         <button onClick={refresh} disabled={status === 'loading'}
-          className="press mt-3 inline-flex items-center gap-2 chip rounded-lg px-3 py-1.5 disabled:opacity-60"
+          className="finance-sync press inline-flex items-center gap-2 disabled:opacity-60"
           aria-label="Refresh market data">
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: sync.color, boxShadow: `0 0 6px ${sync.color}` }} aria-hidden="true" />
-          <span className="mono text-[10px] tracking-[0.14em] uppercase" style={{ color: sync.color }}>{sync.text}</span>
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: sync.color }} aria-hidden="true" />
+          <span style={{ color: sync.color }}>{sync.text}</span>
           {syncedAt && status !== 'loading' && (
-            <span className="mono text-[10px] t3">· {new Date(syncedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span className="finance-sync-time">{new Date(syncedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
           )}
           <RefreshCw size={11} strokeWidth={2.5} className={`t3 ${status === 'loading' ? 'animate-spin' : ''}`} />
         </button>
-      </section>
-
-      <section className="panel capital-pulse" aria-label="Market value change">
-        <div className="capital-pulse-head">
-          <Label><Activity size={12} className="inline-block mr-1 -mt-0.5" /> Market change</Label>
-          <span className="capital-pulse-source">{status === 'live' ? 'Live prices' : 'Last known prices'}</span>
         </div>
-        {capitalPulse.primary ? <>
-          <div className="capital-pulse-result">
-            <strong className={capitalPulse.primary.totalChange > 0 ? 'up' : capitalPulse.primary.totalChange < 0 ? 'down' : 't1'}>{signedUsd(capitalPulse.primary.totalChange)}</strong>
-            <span>{periodDate(capitalPulse.primary.baselineDate)} to {periodDate(marketSnapshot.date)}</span>
+        <div className="finance-overview-body">
+          <div className="finance-balance-stack">
+            <span className="finance-currency">USD</span>
+            <span className="finance-total display font-bold tracking-tight t1" role="text" aria-label={usd(total)}
+              style={{ '--value-chars': formattedTotal.length }}>{formattedTotal}</span>
+            <p className="module-description">Stocks, funds and property. Cash is tracked separately.</p>
           </div>
-          <dl className="capital-pulse-contributors">
-            <div><dt>Trading</dt><dd>{signedUsd(capitalPulse.primary.msftChange + capitalPulse.primary.sarwaTradeChange)}</dd></div>
-            <div><dt>Sarwa Invest</dt><dd>{signedUsd(capitalPulse.primary.sarwaChange)}</dd></div>
-          </dl>
-          {comparisons.length > 1 && <table className="capital-pulse-periods">
-            <caption className="sr-only">Market value changes over recorded periods</caption>
-            <thead><tr><th scope="col">Period</th><th scope="col">Value change</th><th scope="col">%</th></tr></thead>
-            <tbody>{comparisons.map(comparison => <tr key={comparison.baselineDate}>
-              <th scope="row">{comparison.days} {comparison.days === 1 ? 'day' : 'days'}</th>
-              <td className={comparison.totalChange > 0 ? 'up' : comparison.totalChange < 0 ? 'down' : 't1'}>{signedUsd(comparison.totalChange)}</td>
-              <td>{comparison.changePct == null ? '—' : `${comparison.changePct > 0 ? '+' : ''}${comparison.changePct.toFixed(1)}%`}</td>
-            </tr>)}</tbody>
-          </table>}
-          <p className="capital-pulse-note">Trading + Sarwa Invest · Purchases, sales, and property excluded.{capitalPulse.baselineReset && ' Baseline restarted after holdings changed.'}</p>
-        </> : <p className="capital-pulse-empty">{capitalPulse.baselineReset ? capitalPulse.summary : 'No earlier snapshot to compare.'}</p>}
+          <div className="finance-allocation">
+            <h3>Asset mix</h3>
+            <div className="finance-allocation-bar" role="img" aria-label={total > 0
+              ? assets.map(asset => `${asset.name} ${(asset.value / total * 100).toFixed(1)}%`).join(', ')
+              : 'No assets recorded'}>
+              {assets.filter(asset => asset.value > 0).map(asset => (
+                <span key={asset.id} data-asset={asset.id} style={{ flexGrow: asset.value, background: asset.color }} />
+              ))}
+            </div>
+            <dl className="finance-allocation-list" aria-label="Asset allocation in USD">
+              {assets.map(asset => (
+                <div key={asset.id} style={{ '--asset-color': asset.color, '--asset-chars': asset.amount.length }}>
+                  <dt>{asset.name}</dt>
+                  <dd>{asset.amount}<small>{total > 0 ? (asset.value / total * 100).toFixed(1) : '0.0'}%</small></dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
       </section>
-      </div>
 
       <div className="finance-workspace">
       <div className="finance-main">
-      <Trading finance={FINANCE} setFinance={setFinance} quotes={q} status={status} syncedAt={syncedAt} />
-      <RealEstate finance={FINANCE} setFinance={setFinance} netWorth={total} />
+        <Trading finance={FINANCE} setFinance={setFinance} quotes={q} status={status} syncedAt={syncedAt} />
+        <RealEstate finance={FINANCE} setFinance={setFinance} netWorth={total} />
       </div>
+      <div className="finance-support">
+      <MarketChange finance={FINANCE} quotes={q} status={status} syncedAt={syncedAt} />
 
       {/* Sarwa */}
       <section className="panel p-6 finance-funds" aria-label="Sarwa Invest">
-        <div className="flex items-center justify-between mb-3">
+        <div className="finance-funds-heading flex items-center justify-between mb-3">
           <Label>Sarwa Invest · halal</Label>
           <div className="flex items-center gap-2">
-            <span className={`mono text-[10px] ${etfLive ? 'acc' : 't3'}`}>{etfLive ? 'live · today' : `as of ${sarwa.lastUpdated}`}</span>
+            <span className={`mono text-[10px] ${etfQuoted && status === 'live' ? 'acc' : 't3'}`}>{etfQuoted ? status === 'live' ? 'Synced prices' : 'Cached prices' : sarwa.lastUpdated ? `as of ${sarwa.lastUpdated}` : 'Recorded values'}</span>
             <button onClick={() => setEditMode(!editMode)} className="press chip rounded-md w-6 h-6 flex items-center justify-center" aria-label={editMode ? 'Done editing units' : 'Edit units'}>
               {editMode ? <Check size={12} strokeWidth={2.5}/> : <Settings2 size={12} />}
             </button>
@@ -147,6 +125,7 @@ export default function Finance() {
         </div>
 
         <div className="mt-3">
+          {sarwa.holdings.length === 0 && <p className="finance-funds-empty">No Sarwa Invest holdings recorded.</p>}
           {sarwa.holdings.map((h, i) => {
             const hv = holdingValue(h, q)
             const alloc = sarwaValue > 0 ? (hv / sarwaValue) * 100 : 0
@@ -190,6 +169,7 @@ export default function Finance() {
         </div>
       </section>
 
+      </div>
       </div>
     </div>
   )

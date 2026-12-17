@@ -55,7 +55,7 @@ try {
       assert.equal(await estate.getByLabel('Total property value', { exact: true }).innerText(), usd(value))
       await page.waitForFunction(({ mobile, expected }) => {
         const element = mobile ? document.querySelector('.finance-total')
-          : [...document.querySelectorAll('.d-eyebrow')].find(element => element.textContent === 'Net worth')?.parentElement.querySelector('.d-h1')
+          : document.querySelector('.d-portfolio-total')
         return (mobile ? element?.getAttribute('aria-label') : element?.textContent) === expected
       }, { mobile: width < 1024, expected: usd(stockValue + value) })
       if (width < 1024) {
@@ -134,7 +134,7 @@ try {
     }
     await switchTab('today')
     const home = width < 1024 ? page.getByRole('button', { name: 'View holdings', exact: true })
-      : page.locator('.d-card').filter({ has: page.getByText('Capital', { exact: true }) })
+      : page.locator('.d-card').filter({ has: page.getByRole('heading', { name: 'Tracked assets', exact: true }) })
     await home.getByText(usd(stockValue + 575001), { exact: true }).waitFor()
     await home.getByText(usd(575001), { exact: true }).waitFor()
     await switchTab('finance')

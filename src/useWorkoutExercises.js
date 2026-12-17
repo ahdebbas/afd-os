@@ -1,14 +1,16 @@
 import { usePersistentState } from './hooks'
-import { loggedExercises } from './workoutHistory'
+import { exercisesForWorkout } from './workoutHistory'
 
-const validSwaps = value => value && typeof value === 'object' && !Array.isArray(value)
-const EMPTY_SWAPS = {}
+const validRecords = value => value && typeof value === 'object' && !Array.isArray(value)
+const EMPTY_RECORDS = {}
+
+export const useWorkoutSwaps = () => usePersistentState('afd-workout-swaps', EMPTY_RECORDS, validRecords)
+export const useWorkoutProgress = () => usePersistentState('afd-fit-exercise-progress', EMPTY_RECORDS, validRecords)
 
 export function useWorkoutExercises({ date, programId, day, program, legacyProgram, session, setSessions }) {
-  const [swaps, setSwaps] = usePersistentState('afd-workout-swaps', EMPTY_SWAPS, validSwaps)
+  const [swaps, setSwaps] = useWorkoutSwaps()
   const key = `${date}:${programId}:${day}`
-  const base = loggedExercises(session, program, legacyProgram, day)
-  const exercises = session ? base : base.map((exercise, index) => ({ ...exercise, name: swaps[key]?.[index] ?? exercise.name }))
+  const exercises = exercisesForWorkout({ date, programId, day, program, legacyProgram, session, swaps })
   const swapExercise = (index, name) => {
     if (session) {
       setSessions(previous => previous.map(item => item.date === date

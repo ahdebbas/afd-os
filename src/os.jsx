@@ -8,9 +8,9 @@ export function OsProvider({ children }) {
   const [timer, setAppTimer] = useState(null)
   const timerRef = useRef(null)
 
-  const announce = useCallback((text, acc = 'var(--acc-food)', action = null) => {
+  const announce = useCallback((text, acc = 'var(--acc-food)', action = null, detail = null) => {
     clearTimeout(timerRef.current)
-    setToast({ text, acc, action, key: Date.now() })
+    setToast({ text, acc, action, detail, key: Date.now() })
     timerRef.current = setTimeout(() => setToast(null), 3500)
   }, [])
 

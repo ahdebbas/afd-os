@@ -4,6 +4,11 @@ import './index.css'
 import App from './App.jsx'
 import './duo.css'
 import './ios.css'
+import './home.css'
+import './experience.css'
+import { isNativeApp } from './platform'
+
+if (isNativeApp()) document.documentElement.dataset.nativeApp = ''
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

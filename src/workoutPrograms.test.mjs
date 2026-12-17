@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FITNESS } from './data.js'
 import { BEIRUT_PROGRAM, LEGACY_BEIRUT_PROGRAM, migrateBeirutProgram, nextProgramWorkoutIdx, sessionProgramId, sessionsForProgram } from './workoutPrograms.js'
+import { exerciseId } from './workoutHistory.js'
 import { CLOUD_STATE_KEYS } from './cloudSync.js'
 
 test('legacy sessions remain in the current gym without mutating history', () => {
@@ -87,8 +88,35 @@ test('Beirut migration preserves legacy data and additions without duplicating a
   assert.equal(JSON.stringify(FITNESS.program), qatar)
 })
 
-test('gym preference and Beirut data are eligible for cloud sync', () => {
-  for (const key of ['afd-active-workout-program', 'afd-program-beirut-v1', 'afd-program-beirut-v2', 'afd-weights-beirut', 'afd-workout-swaps']) {
+test('gym preference, Qatar template and Beirut data are eligible for cloud sync', () => {
+  for (const key of ['afd-active-workout-program', 'afd-program-v2', 'afd-program-v3', 'afd-program-beirut-v1', 'afd-program-beirut-v2', 'afd-weights-beirut', 'afd-workout-swaps']) {
     assert.ok(CLOUD_STATE_KEYS.includes(key))
   }
+})
+
+test('Qatar template matches the requested 4-day program exactly', () => {
+  assert.deepEqual(FITNESS.program.map(day => [day.name, day.focus, day.exercises.map(e => [e.name, e.sets])]), [
+    ['Upper A', 'Upper chest, shoulders, arms and abs', [
+      ['Incline Smith Machine Press', '4×6–10'], ['Pec Deck', '3×10–15'], ['Chest-Supported Row', '3×8–12'],
+      ['Cable Lateral Raise', '4×12–20'], ['Cable Triceps Pushdown', '3×10–15'], ['Cable Biceps Curl', '3×10–15'],
+      ['Weighted Cable Crunch', '3×10–15'],
+    ]],
+    ['Lower', 'Quadriceps, glutes, hamstrings and calves', [
+      ['Barbell Squat', '4×6–8'], ['Leg Press', '3×10–12'], ['Hip Thrust', '3×8–10'], ['Seated Hamstring Curl', '3×10–15'],
+      ['Hip Abduction Machine', '3×12–15'], ['Standing Calf Raise', '4×10–15'],
+    ]],
+    ['Upper B', 'Chest, back, shoulders and abs', [
+      ['Incline Dumbbell Press', '3×8–12'], ['Lat Pulldown', '3×8–12'], ['Machine Chest Press', '4×8–12'],
+      ['Seated Cable Row', '3×8–12'], ['Machine Shoulder Press', '3×8–10'], ['Cable Lateral Raise', '4×12–20'],
+      ['Reverse Pec Deck', '3×12–15'], ['Reverse Crunch', '3×12–15'],
+    ]],
+    ['Full Body', 'Glutes, upper chest, shoulders, arms and abs', [
+      ['Hip Thrust', '3×6–8'], ['Romanian Deadlift', '3×8–10'], ['Low-to-High Cable Fly', '3×12–15'],
+      ['Lat Pulldown', '3×8–12'], ['Cable Lateral Raise', '4×12–20'], ['Preacher Biceps Curl', '3×10–12'],
+      ['Overhead Cable Triceps Extension', '3×10–15'], ['Weighted Ab Crunch Machine', '3×10–15'],
+    ]],
+  ])
+  assert.deepEqual(FITNESS.program.map(day => day.exercises.reduce((total, exercise) => total + Number(exercise.sets.match(/^\d+/)[0]), 0)), [23, 20, 26, 25])
+  for (const day of FITNESS.program) assert.equal(new Set(day.exercises.map(e => exerciseId(e.name))).size, day.exercises.length, day.name)
+  assert.deepEqual(FITNESS.program[3].exercises[3].alternatives, ['Pull-Ups'])
 })

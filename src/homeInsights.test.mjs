@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_HOME_STATE, HOME_STATE_KEY, parseHomeGoals, validHomeState } from './homeGoals.js'
-import { bodyFatGoal, weeklyTrainingGoal, proteinGoal, cashBufferGoal, portfolioSignal, liquidCapital, homeNextAction } from './homeInsights.js'
+import { bodyFatGoal, weeklyTrainingGoal, proteinGoal, cashBufferGoal, daylineLead, daylineWorkout, portfolioSignal, liquidCapital, homeNextAction } from './homeInsights.js'
 import { CLOUD_STATE_KEYS } from './cloudSync.js'
 import { fuelingFlag } from './whoopEnergy.js'
 import { isDateKey } from './dates.js'
@@ -93,9 +93,39 @@ test('weekly training counts logged local days across gyms and ignores future/du
   assert.equal(goal.weekStart, '2026-10-19')
   assert.equal(goal.remaining, 1)
   assert.equal(goal.loggedToday, true)
+  assert.deepEqual([...goal.loggedDays], ['2026-10-19', '2026-10-21', '2026-10-25'])
   assert.equal(goal.progress, .75)
   assert.equal(weeklyTrainingGoal(sessions, 2, now).progress, 1)
   assert.equal(weeklyTrainingGoal(sessions, 4, new Date(2026, 9, 26)).current, 1)
+})
+
+test('Dayline resumes another rotation day when its checked, swapped exercise matches today', () => {
+  const date = '2026-10-25'
+  const program = [
+    { name: 'Upper A', exercises: [{ name: 'Pec Deck', sets: '3×10' }] },
+    { name: 'Lower', exercises: [{ name: 'Squat', sets: '3×10' }, { name: 'Leg Press', sets: '4×8' }] },
+  ]
+  const input = {
+    date, programId: 'current', program, legacyProgram: program, sessions: [],
+    swaps: { [`${date}:current:1`]: { 0: 'Goblet Squat' } },
+    progress: { [`${date}:Lower`]: ['Squat', 'Goblet Squat'] },
+  }
+  const workout = daylineWorkout(input)
+  assert.equal(workout.name, 'Lower')
+  assert.equal(workout.completed, 1)
+  assert.equal(workout.next.name, 'Leg Press')
+  assert.equal(daylineWorkout({ ...input, progress: { [`${date}:Lower`]: ['Squat'] } }).name, 'Upper A')
+  assert.equal(daylineWorkout({ ...input, session: { idx: 1, name: 'Lower', exercises: [{ name: 'Lunge' }] } }).exercises[0].name, 'Lunge')
+})
+
+test('Dayline hands off after logging, not after checking the last exercise', () => {
+  const workout = { exercises: [{ name: 'Pec Deck' }], completed: 1 }
+  const missingFood = proteinGoal([], 180)
+  assert.equal(daylineLead({ loggedToday: false, complete: false }, workout, missingFood), 'workout')
+  assert.equal(daylineLead({ loggedToday: false, complete: true }, workout, missingFood), 'workout')
+  assert.equal(daylineLead({ loggedToday: false, complete: true }, { ...workout, completed: 0 }, missingFood), 'food')
+  assert.equal(daylineLead({ loggedToday: true, complete: false }, workout, missingFood), 'food')
+  assert.equal(daylineLead({ loggedToday: true, complete: false }, workout, proteinGoal([{ protein: 180 }], 180)), 'record')
 })
 
 test('food with no entries stays unknown, while zero logged protein and over-target values remain meaningful', () => {

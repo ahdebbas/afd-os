@@ -1,6 +1,8 @@
-import { holdingSymbol, holdingValue } from './data.js'
+import { holdingSymbol, holdingValue, sessionIdx } from './data.js'
 import { buildCashProjection } from './cashPulse.js'
 import { dateKey, isDateKey } from './dates.js'
+import { checkedExercises, exercisesForWorkout, workoutProgressKey } from './workoutHistory.js'
+import { nextProgramWorkoutIdx } from './workoutPrograms.js'
 
 const clamp = value => Math.max(0, Math.min(1, value))
 const round1 = value => Math.round(value * 10) / 10
@@ -34,11 +36,39 @@ export function weeklyTrainingGoal(sessions, target, now = new Date()) {
   const loggedDays = new Set(sessions.filter(session => isDateKey(session?.date) && session.date >= weekStart && session.date <= today).map(session => session.date))
   const current = loggedDays.size
   return {
-    available: true, current, target, weekStart,
+    available: true, current, target, weekStart, loggedDays,
     remaining: Math.max(0, target - current),
     progress: clamp(current / target), complete: current >= target,
     loggedToday: loggedDays.has(today),
   }
+}
+
+export function daylineWorkout({ date, programId, program, legacyProgram, sessions, session, progress, swaps }) {
+  if (!program.length) return null
+  const suggested = nextProgramWorkoutIdx(program, sessions.filter(item => item.date <= date), programId)
+  const forDay = day => {
+    const { name } = program[day]
+    const key = workoutProgressKey(date, name)
+    const exercises = exercisesForWorkout({ date, programId, day, program, legacyProgram, session, swaps })
+    const checked = checkedExercises(progress, key)
+    const completed = exercises.filter(exercise => checked.includes(exercise.name)).length
+    const next = session ? null : exercises.find(exercise => !checked.includes(exercise.name))
+    return { day, name: session?.name || name, key, exercises, checked, completed, next, suggested }
+  }
+  if (session) return forDay(Math.max(0, Math.min(program.length - 1, sessionIdx(session, program))))
+  const next = forDay(suggested)
+  if (next.completed) return next
+  for (let day = 0; day < program.length; day++) {
+    if (day === suggested) continue
+    const workout = forDay(day)
+    if (workout.completed) return workout
+  }
+  return next
+}
+
+export function daylineLead(training, workout, protein) {
+  if (!training.loggedToday && workout?.exercises.length && (!training.complete || workout.completed > 0)) return 'workout'
+  return !protein.complete ? 'food' : 'record'
 }
 
 export function proteinGoal(entries, target) {
@@ -53,8 +83,7 @@ export function proteinGoal(entries, target) {
 
 export function cashBufferGoal(cash, target, now = new Date()) {
   const projection = buildCashProjection(cash, now)
-  const timestamp = cash?.cashAsOf ? new Date(cash.cashAsOf).getTime() : NaN
-  const available = Number.isFinite(timestamp) && timestamp <= now.getTime() && amount(cash?.currentCash)
+  const available = projection.hasSnapshot && amount(cash?.currentCash)
   const current = available ? projection.state.currentCash : null
   const configured = target != null
   return {
@@ -66,6 +95,7 @@ export function cashBufferGoal(cash, target, now = new Date()) {
     stale: !available || projection.snapshotStale,
     overdueCount: projection.overdue.length,
     plannedNeed: projection.nextMonthsNeed,
+    nextPayment: projection.nextPayment,
   }
 }
 

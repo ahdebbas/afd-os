@@ -13,7 +13,7 @@ test('recap combines session totals and progression for shared exercises across 
   const recap = buildMonthlyWorkoutRecap({ sessions, now: new Date(2026, 9, 3) })
   assert.equal(recap.sessionsCount, 2)
   assert.deepEqual(recap.topGains, [
-    { exercise: 'Chest Press Machine', delta: 5 },
+    { exercise: 'Machine Chest Press', delta: 5 },
   ])
 })
 

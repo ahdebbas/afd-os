@@ -158,8 +158,8 @@ export default defineConfig(({ mode }) => {
         navigateFallbackDenylist: [/^\/api\//, /^\/yq\//],
       },
       manifest: {
-        name: 'Baseline — personal dashboard',
-        short_name: 'Baseline',
+        name: 'afd-os',
+        short_name: 'afd-os',
         description: 'Health, fitness, nutrition, and finance in one personal dashboard',
         theme_color: '#04060C',
         background_color: '#04060C',

@@ -2270,6 +2270,7 @@ html.dark .today-whoop .panel > p:first-child > span {
 .sheet-viewport { height: 100dvh; }
 .sheet-panel { max-height: calc(var(--sheet-height, 100dvh) * 0.82); overscroll-behavior: contain; }
 .sheet-panel input, .sheet-panel textarea, .sheet-panel select { font-size: 16px; }
+.sheet-frame { transform: translateX(-50%); }
 .sheet-in { animation: sheet 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes sheet { from { transform: translate(-50%, 12%); opacity: 0.4; } to { transform: translate(-50%, 0); opacity: 1; } }
 

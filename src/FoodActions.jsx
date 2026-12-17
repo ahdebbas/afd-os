@@ -13,7 +13,7 @@ export function FoodUndo() {
   </div>
 }
 
-export function RecentMeals({ day }) {
+export function RecentMeals({ day, onLogged, empty = null }) {
   const { logs, addEntry } = useFood()
   const names = new Set()
   const recent = Object.keys(logs).filter(date => date <= day).sort().reverse().flatMap(date => [...logs[date]].reverse())
@@ -22,10 +22,12 @@ export function RecentMeals({ day }) {
       names.add(entry.name)
       return true
     }).slice(0, 4)
-  if (!recent.length) return null
+  if (!recent.length) return empty
   return <section className="food-recent" aria-label="Repeat a recent meal">
     <h2>Recent meals</h2>
-    <div>{recent.map(entry => <button key={entry.name} onClick={() => addEntry(entry, day)} title={`Repeat ${entry.name}`}>
+    <div>{recent.map(entry => <button key={entry.name} type="button" onClick={() => {
+      if (addEntry(entry, day) !== false) onLogged?.()
+    }} title={`Repeat ${entry.name}`}>
       <Plus size={16} /><span>{entry.name}<small>{entry.kcal} kcal</small></span>
     </button>)}</div>
   </section>

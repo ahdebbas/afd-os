@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Apple, Beef, Coffee, Cookie, Drumstick, Egg, Fish, LoaderCircle, Milk, Salad, Sandwich, Scale, Upload, UtensilsCrossed, Wheat, Droplets, X, Plus, Pencil, ArrowUp } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Apple, Beef, ChevronDown, Coffee, Cookie, Drumstick, Egg, Fish, LoaderCircle, Milk, Salad, Sandwich, Scale, Upload, UtensilsCrossed, Wheat, Droplets, X, Plus, Pencil, ArrowUp, Check } from 'lucide-react'
 import { useFood } from '../store'
 import { TARGETS } from '../data'
-import { SegBar, Label, Odometer, DayStrip, Gauge } from '../ui'
+import { SegBar, Label, Odometer, DayStrip, Sheet } from '../ui'
 import { dateKey, isDateKey, todayKey } from '../dates'
-import { usePersistentState } from '../hooks'
+import { revealScreenSection, usePersistentState } from '../hooks'
 import { combineItems, prepareFoodPhoto, requestFoodImageAnalysis, requestFoodTextAnalysis } from '../nl'
 import { useOs } from '../os'
 import { fetchWhoopCalories, WHOOP_POLL_MS } from '../whoop'
@@ -102,7 +103,7 @@ function JournalEntry({ entry, preset, canRemove, onRemove, onEdit, count = 1, h
   return (
     <article className="food-journal-entry">
       <FoodPlate preset={preset || entry} />
-      <div className="min-w-0 flex-1">
+      <div className="food-journal-content min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[15px] font-semibold t1 leading-tight truncate">{entry.name}{entry.portion && entry.portion !== 1 ? ` · ${fracLabel(entry.portion)}` : ''}{count > 1 ? ` ×${count}` : ''}</h3>
@@ -115,14 +116,12 @@ function JournalEntry({ entry, preset, canRemove, onRemove, onEdit, count = 1, h
         </div>
         <div className="mono text-[10px] t3 mt-2">{count > 1 ? macroLine({ protein: (entry.protein || 0) * count, carbs: (entry.carbs || 0) * count, fat: (entry.fat || 0) * count }) : macroLine(entry)}</div>
       </div>
-      {canRemove && (
-        <button onClick={onEdit} title={`Edit ${entry.name}`} aria-label={`Edit ${entry.name}`} className="food-delete press"><Pencil size={15} /></button>
-      )}
-      {canRemove && (
-        <button onClick={onRemove} aria-label={`Remove ${entry.name}${count > 1 ? ' group' : ''}`} className="food-delete press">
-          <X size={12} strokeWidth={2.6} />
-        </button>
-      )}
+      {canRemove && <div className="food-journal-actions flex items-center gap-1">
+          <button onClick={onEdit} title={`Edit ${entry.name}`} aria-label={`Edit ${entry.name}`} className="food-delete press"><Pencil size={15} /></button>
+          <button onClick={onRemove} aria-label={`Remove ${entry.name}${count > 1 ? ' group' : ''}`} className="food-delete press">
+            <X size={12} strokeWidth={2.6} />
+          </button>
+        </div>}
     </article>
   )
 }
@@ -152,8 +151,8 @@ function History({ logs }) {
   }
 
   return (
-    <section className="panel p-6">
-      <div className="flex items-center justify-between mb-4">
+    <section className="panel p-6 food-history" aria-label="7-day nutrition trend">
+      <div className="food-trend-heading flex items-center justify-between mb-4">
         <Label>Trend · 7 days</Label>
         <span className="mono text-[10px] t3">
           {streak > 0 && <span className="acc">{streak}d on target · </span>}
@@ -161,7 +160,7 @@ function History({ logs }) {
         </span>
       </div>
 
-      <div className="flex items-end justify-between gap-2 h-24" aria-hidden="true">
+      {tracked.length === 0 ? <p className="food-note">Your weekly trend starts with your first logged meal.</p> : <div className="flex items-end justify-between gap-2 h-24" aria-hidden="true">
         {days.map(d => {
           const macroKcal = TREND_MACROS.map(m => d[m.key] * m.kcalPerG)
           const macroSum = macroKcal.reduce((a, v) => a + v, 0)
@@ -182,9 +181,9 @@ function History({ logs }) {
             </div>
           )
         })}
-      </div>
+      </div>}
 
-      <div className="mt-4 pt-4 hairline-t flex items-center justify-between">
+      <div className="food-trend-legend mt-4 pt-4 hairline-t flex items-center justify-between">
         {TREND_MACROS.map(m => (
           <span key={m.key} className="mono text-[10px] t3 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-[2px]" style={{ background: m.color }} aria-hidden="true" />
@@ -200,12 +199,23 @@ function History({ logs }) {
 export default function Food() {
   const { presets, logs, targets, addEntry, removeEntry, addPreset, removePreset, updatePreset } = useFood()
   const os = useOs()
-  // Persisted so a reload mid-session resumes on the same day; snapped to today below if stale.
+  // Persisted so a reload mid-session resumes on the same day.
   const [date, setDate] = usePersistentState('afd-food-day', todayKey(), isDateKey)
   const isToday = date === todayKey()
   const canEdit = date <= todayKey()
   const [entryEditor, setEntryEditor] = useState(null)
   const [showForm, setShowForm] = useState(false)
+  const composerRef = useRef(null)
+
+  useEffect(() => {
+    let frame
+    const onOpen = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => revealScreenSection(composerRef.current))
+    }
+    window.addEventListener('afd-open-food', onOpen)
+    return () => { window.removeEventListener('afd-open-food', onOpen); cancelAnimationFrame(frame) }
+  }, [])
 
   // WHOOP: calories burned for the current cycle. Pulled once on mount (today only).
   const [whoop, setWhoop] = useState(null)
@@ -368,9 +378,9 @@ export default function Food() {
   const filteredPresets = presets.filter(p => p.category === activeCategory)
 
   const macros = [
-    { Icon: Beef, label: 'P', val: totals.protein, target: targets.protein, color: 'var(--fuel-protein)' },
-    { Icon: Wheat, label: 'C', val: totals.carbs, target: TARGETS.carbs, color: 'var(--fuel-carbs)' },
-    { Icon: Droplets, label: 'F', val: totals.fat, target: TARGETS.fat, color: 'var(--fuel-fat)' },
+    { Icon: Beef, label: 'Protein', val: totals.protein, target: targets.protein, color: 'var(--fuel-protein)' },
+    { Icon: Wheat, label: 'Carbs', val: totals.carbs, target: TARGETS.carbs, color: 'var(--fuel-carbs)' },
+    { Icon: Droplets, label: 'Fat', val: totals.fat, target: TARGETS.fat, color: 'var(--fuel-fat)' },
   ]
 
   const presetByName = useMemo(() => new Map(presets.map(p => [p.name, p])), [presets])
@@ -385,6 +395,10 @@ export default function Food() {
   }
 
   const submitCustom = () => {
+    if (!form.kcal.trim()) {
+      os?.announce('Enter calories before saving the meal.', 'var(--down)')
+      return
+    }
     if (['kcal', 'protein', 'carbs', 'fat'].some(key => !Number.isFinite(Number(form[key])) || Number(form[key]) < 0)) {
       os?.announce('Enter non-negative nutrition values', 'var(--down)')
       return
@@ -400,7 +414,7 @@ export default function Food() {
     if (form.editId) {
       updatePreset(form.editId, item) // edit existing preset, don't log it
     } else {
-      addEntry({ ...item, emoji: '🍽️' }, date)
+      if (addEntry({ ...item, emoji: '🍽️' }, date) === false) return
       if (form.save) {
         addPreset({ ...item, emoji: '🍽️' })
         setActiveCategory(item.category)
@@ -410,26 +424,21 @@ export default function Food() {
     closeCustomForm()
   }
 
-  const submitComposer = () => {
-    if (composerText.trim()) void analyzeText()
-    else if (showForm && form.kcal) submitCustom()
-  }
-
   return (
     <div className="module-layout food-layout food-journal ios-food space-y-4" style={{ '--acc': 'var(--acc-food)' }}>
-      <section className="food-day-picker">
+      <details className="food-day-picker food-date-disclosure" aria-label="Food calendar">
+        <summary><span>{dayLabel}</span><small>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small><ChevronDown size={16} aria-hidden="true" /></summary>
         <DayStrip value={date} onChange={value => { closeCustomForm(); setPortionFor(null); setEntryEditor(null); setDate(value) }} status={dayStatus} />
-      </section>
+      </details>
 
       <div className="food-workspace">
-      <div className="food-main">
       <FoodUndo />
-      {canEdit && (
-        <section className="food-entry-panel" aria-labelledby="food-entry-title">
+        <section className="food-entry-panel" ref={composerRef} tabIndex={-1} aria-labelledby={canEdit ? 'food-entry-title' : undefined}>
+          {canEdit && <>
           <div className="food-entry-head">
             <div>
-              <div id="food-entry-title"><Label>Log a meal · {dayLabel}</Label></div>
-              <p className="food-entry-hint">Describe it or take a photo</p>
+              <h2 id="food-entry-title">Log a meal</h2>
+              <p className="food-entry-hint">Describe it, use a photo, or enter macros.</p>
             </div>
             <button type="button" onClick={() => photoLibraryInputRef.current?.click()} disabled={analysisStatus === 'loading'}
               className="food-entry-upload press" aria-label="Upload a food photo" title="Upload a food photo">
@@ -437,23 +446,25 @@ export default function Food() {
             </button>
           </div>
           <div className="food-composer">
-            <button onClick={() => { if (showForm) closeCustomForm(); else { cancelFoodAnalysis(); setShowForm(true); setEditMode(false); setPortionFor(null); setForm(blankForm) } }} className="food-composer-plus press" aria-label="Enter macros manually">
-              {showForm ? <X size={17} /> : <Plus size={17} />}
-            </button>
             <input value={composerText} onChange={event => setComposerText(event.target.value)} maxLength={600}
-              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitComposer() } }}
+              onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && analysisStatus !== 'loading') { event.preventDefault(); void analyzeText() } }}
               placeholder="What did you eat?" aria-label="Describe what you ate" className="food-composer-field" />
-            <button onClick={submitComposer}
-              disabled={analysisStatus === 'loading' || (!composerText.trim() && (!showForm || !form.kcal))}
-              className="food-composer-send press" aria-label={composerText.trim() ? 'Estimate nutrition' : 'Submit food'}>
-              <ArrowUp size={15} strokeWidth={3} />
+            <button type="button" onClick={() => void analyzeText()} disabled={analysisStatus === 'loading' || !composerText.trim()}
+              className="food-composer-send press" aria-label="Estimate nutrition">
+              <ArrowUp size={15} strokeWidth={3} aria-hidden="true" />
             </button>
             <input ref={photoLibraryInputRef} type="file" accept="image/jpeg,image/png,image/webp"
               onChange={analyzePhoto} className="hidden" aria-label="Food photo" />
           </div>
 
+          <button type="button" className="food-manual-link" aria-expanded={showForm && !form.editId}
+            onClick={() => { if (showForm) closeCustomForm(); else { cancelFoodAnalysis(); setShowForm(true); setEditMode(false); setPortionFor(null); setForm(blankForm) } }}>
+            {showForm && !form.editId ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+            {showForm && !form.editId ? 'Close meal details' : 'Enter macros manually'}
+          </button>
           {showForm && !form.editId && (
-            <div className="food-form-sheet food-review-form">
+            <form className="food-form-sheet food-review-form" onSubmit={event => { event.preventDefault(); submitCustom() }}>
+              <h3>{analysisStatus === 'success' ? 'Review estimate' : 'Meal details'}</h3>
               {analysisStatus === 'loading' && (
                 <p className="food-photo-status" role="status"><LoaderCircle size={13} className="food-photo-spinner" /> Estimating nutrition...</p>
               )}
@@ -465,16 +476,18 @@ export default function Food() {
               )}
               <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
                 placeholder="Food name" aria-label="Food name" className="field w-full rounded-2xl px-4 py-3 text-sm outline-none" />
-              <div className="grid grid-cols-4 gap-2">
+              <div className="food-review-nutrients grid grid-cols-4 gap-2">
                 {['kcal', 'protein', 'carbs', 'fat'].map(f => (
-                  <input key={f} value={form[f]} onChange={e => setForm({ ...form, [f]: e.target.value })}
-                    placeholder={f} aria-label={f} type="number" min="0" inputMode="numeric"
-                    className="field rounded-2xl px-2 py-3 text-sm outline-none text-center mono" />
+                  <label key={f}>{f === 'kcal' ? 'Calories' : `${f} (g)`}
+                    <input value={form[f]} onChange={e => setForm({ ...form, [f]: e.target.value })} aria-label={f} type="number" min="0" step="any" inputMode="decimal" required={f === 'kcal'}
+                      className="field w-full rounded-2xl px-2 py-3 text-sm outline-none text-center mono" />
+                  </label>
                 ))}
               </div>
-              <div className="flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+              <div className="food-categories">
                 {CATEGORIES.map(cat => (
                   <button key={cat} type="button" onClick={() => setForm({ ...form, category: cat })}
+                    aria-pressed={form.category === cat}
                     className={`press mono text-[10px] tracking-[0.12em] uppercase font-semibold rounded-full px-3 py-1.5 flex-shrink-0 ${
                       form.category === cat ? 'acc-chip' : 'chip t2'
                     }`}>
@@ -487,22 +500,106 @@ export default function Food() {
                   className="w-4 h-4" style={{ accentColor: 'var(--acc)' }} />
                 Save as preset
               </label>
-            </div>
+              <button type="submit" className="food-review-save press" disabled={!form.kcal || analysisStatus === 'loading'}>
+                <Check size={16} aria-hidden="true" /> Log meal
+              </button>
+            </form>
           )}
+          </>}
+          <section className="food-hero" aria-label="Nutrition summary">
+            <div className="food-fuel-body">
+              <div className="food-fuel-energy">
+                <h2 className="food-fuel-kicker">Nutrition</h2>
+                <div className={`food-energy-line${remaining < 0 ? ' down' : ''}`}>
+                  {entries.length ? <Odometer value={Math.abs(remaining)} className="display food-fuel-kcal" /> : null}
+                  <span className="food-fuel-label">{entries.length ? `kcal ${remaining < 0 ? 'over' : 'left'}` : 'No meals logged'}</span>
+                </div>
+                <p className="food-fuel-intake">{entries.length ? `${totals.kcal.toLocaleString()} / ${TARGETS.kcal.toLocaleString()} kcal logged` : `Target: ${TARGETS.kcal.toLocaleString()} kcal`}</p>
+                <div className="food-fuel-track" role="progressbar" aria-label="Calorie target progress"
+                  aria-valuenow={entries.length ? Math.round(progress * 100) : undefined} aria-valuemin={0} aria-valuemax={100}
+                  aria-valuetext={!entries.length ? 'No meals logged' : undefined}>
+                  <SegBar pct={progress} color={remaining < 0 ? 'var(--down)' : 'var(--fuel-protein)'} cells={20} />
+                </div>
+              </div>
+              <div className="food-fuel-macros">
+                {macros.map(({ Icon, label, val, target, color }) => (
+                  <div key={label} className="food-fuel-macro">
+                    <div className="food-fuel-macro-top">
+                      <span className="food-fuel-macro-id" style={{ color }}><Icon size={15} strokeWidth={2.35} aria-hidden="true" /><span>{label}</span></span>
+                      <span className="food-fuel-macro-value">{entries.length ? Math.round(val) : '\u2014'}/{target}g</span>
+                    </div>
+                    <SegBar pct={val / target} color={color} cells={10} />
+                  </div>
+                ))}
+              </div>
+            </div>
+            {isToday && <WhoopBudgetFooter whoop={whoop} eaten={totals.kcal} protein={totals.protein} collapsible />}
+          </section>
         </section>
+
+      {canEdit && (
+      <section className="food-presets" aria-label="Plates">
+        <div className="flex items-center justify-between px-1 mb-3">
+          <Label>Plates</Label>
+          <button onClick={() => { setEditMode(!editMode); closeCustomForm() }} className="food-link press"
+            aria-label={editMode ? 'Finish editing plates' : 'Edit plates'} aria-pressed={editMode}>
+            {editMode ? 'Done' : 'Edit plates'}
+          </button>
+        </div>
+        {!editMode && <RecentMeals day={date} />}
+        <div className="food-categories food-plate-categories" role="group" aria-label="Plate categories">
+          {CATEGORIES.map(cat => (
+            <button key={cat} onClick={() => setActiveCategory(cat)} aria-pressed={activeCategory === cat}
+              className={`press flex-shrink-0 mono text-[10px] tracking-[0.14em] uppercase font-semibold rounded-full px-3.5 py-1.5 transition-colors ${
+                activeCategory === cat ? 'acc-chip' : 'chip t2'
+              }`}>
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div className="food-plates-rail">
+          {filteredPresets.map(p => (
+            <article key={p.id} className="food-preset-card">
+              <button className="food-preset-add press" onClick={() => editMode ? openEdit(p) : addEntry(p, date)} aria-label={editMode ? `Edit ${p.name}` : `Add ${p.name}`}>
+              <div className="food-preset-heading">
+                <FoodPlate preset={p} />
+                <span className="food-preset-name">{p.name}</span>
+                <span aria-hidden="true" className="food-preset-add-icon">
+                  {editMode ? <Pencil size={12} strokeWidth={2.5} /> : <Plus size={13} strokeWidth={3} />}
+                </span>
+              </div>
+              <span className="food-preset-macros">
+                {['protein', 'carbs', 'fat'].map(key => <span key={key}><b>{p[key] ?? 0}g</b><span>{key}</span></span>)}
+              </span>
+              </button>
+              <div className="food-preset-foot">
+                <span className="food-preset-calories">{p.kcal} <small>kcal</small></span>
+                {editMode ? <button onClick={() => removePreset(p.id)} aria-label={`Delete ${p.name}`} className="food-preset-delete press">
+                  <X size={14} /> Delete
+                </button> : (
+                  <button
+                    onClick={() => { closeCustomForm(); setPortionVal(''); setPortionFor(p) }}
+                    aria-label={`Choose portion for ${p.name}`}
+                    title={`Choose portion for ${p.name}`}
+                    className="food-portion-btn press"><Scale size={15} strokeWidth={2.5} /><span>Portion</span></button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+        {filteredPresets.length === 0 && <p className="food-note food-plates-empty">No plates in {activeCategory.toLowerCase()} yet. Add a meal above and choose “Save as preset” to keep it here.</p>}
+      </section>
       )}
 
-      <RecentMeals day={date} />
-      <section className="food-logbook">
+      <div className="food-review">
+      <section className="food-logbook" aria-label="Food journal">
         <div className="food-journal-head px-1 mb-3">
           <Label>Journal · {entries.length}</Label>
-          <span className="mono text-[10px] t3">{insight}</span>
+          {entries.length > 0 && <span className="mono text-[10px] t3">{insight}</span>}
         </div>
         {entries.length === 0 ? (
-          <div className="food-empty">
-            <p className="text-[15px] font-semibold t1">Nothing logged yet</p>
-            <p className="text-[13px] t3 mt-1">{isToday ? 'Tap a quick plate or use the meal logger above.' : 'No food logged this day.'}</p>
-          </div>
+          <p className="food-note">{canEdit ? 'No meals logged. Choose a plate above or use the meal logger.' : 'No food logged this day.'}</p>
         ) : (
           <div className="space-y-4">
             {journalGroups.map((group, index) => (
@@ -521,117 +618,25 @@ export default function Food() {
           </div>
         )}
       </section>
-      </div>
-      <div className="food-support">
-      <section className="food-hero">
-        <div className="food-fuel-kicker">
-          <span className="food-fuel-dot" />
-          <span>Fuel</span>
-          <span className="food-fuel-sep">·</span>
-          <span>{isToday ? 'Today' : dayLabel}</span>
-        </div>
-
-        <div className="food-fuel-body">
-          <div className="food-fuel-gauge">
-            <Gauge pct={progress} size={144} stroke={12} color={remaining < 0 ? 'var(--down)' : 'var(--fuel-protein)'} label="Calorie target progress">
-              <Odometer value={Math.max(0, remaining)} className="display food-fuel-kcal" />
-              <span className="food-fuel-label">Kcal left</span>
-            </Gauge>
-          </div>
-          <div className="food-fuel-macros">
-            {macros.map(({ Icon, label, val, target, color }) => (
-              <div key={label} className="food-fuel-macro">
-                <div className="food-fuel-macro-top">
-                  <span className="food-fuel-macro-id" style={{ color }}>
-                    <Icon size={18} strokeWidth={2.35} />
-                    <span>{label}</span>
-                  </span>
-                  <span className="food-fuel-macro-value">{Math.round(val)}/{target}g</span>
-                </div>
-                <SegBar pct={val / target} color={color} cells={10} />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {isToday && <WhoopBudgetFooter whoop={whoop} eaten={totals.kcal} protein={totals.protein} />}
-      </section>
-
-      {canEdit && (
-      <section className="food-presets">
-        <div className="flex items-center justify-between px-1 mb-3">
-          <Label>Plates</Label>
-          <button onClick={() => { setEditMode(!editMode); closeCustomForm() }} className="food-link press">
-            {editMode ? 'Done' : 'Edit'}
-          </button>
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 mb-4" style={{ scrollbarWidth: 'none' }}>
-          {CATEGORIES.map(cat => (
-            <button key={cat} onClick={() => setActiveCategory(cat)}
-              className={`press flex-shrink-0 mono text-[10px] tracking-[0.14em] uppercase font-semibold rounded-full px-3.5 py-1.5 transition-colors ${
-                activeCategory === cat ? 'acc-chip' : 'chip t2'
-              }`}>
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        <div className="food-plates-rail">
-          {filteredPresets.map(p => (
-            <article key={p.id} className="food-preset-card relative">
-              {editMode && (
-                <button onClick={() => removePreset(p.id)}
-                  aria-label={`Delete ${p.name}`}
-                  className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full flex items-center justify-center shadow-md cursor-pointer text-white"
-                  style={{ background: 'var(--down)' }}>
-                  <X size={14} strokeWidth={3} />
-                </button>
-              )}
-              <button className="w-full text-left press" onClick={() => editMode ? openEdit(p) : addEntry(p, date)} aria-label={editMode ? `Edit ${p.name}` : `Add ${p.name}`}>
-              <div className="flex items-start justify-between mb-2.5">
-                <FoodPlate preset={p} />
-                <span aria-hidden="true"
-                  className="w-6 h-6 rounded-full flex items-center justify-center acc-chip opacity-70">
-                  {editMode ? <Pencil size={12} strokeWidth={2.5} /> : <Plus size={13} strokeWidth={3} />}
-                </span>
-              </div>
-              <div className="text-[13px] font-bold leading-tight t1">{p.name}</div>
-              </button>
-              <div className="food-preset-foot mono text-[10px] t3 mt-2">
-                <span className="truncate">{p.kcal} kcal · {macroLine(p)}</span>
-                {!editMode && (
-                  <button
-                    onClick={() => { closeCustomForm(); setPortionVal(''); setPortionFor(p) }}
-                    aria-label={`Choose portion for ${p.name}`}
-                    title={`Choose portion for ${p.name}`}
-                    className="food-portion-btn press"><Scale size={15} strokeWidth={2.5} /></button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-      )}
-
       <History logs={logs} />
       </div>
       </div>
 
-      {canEdit && showForm && form.editId && (
-        <div className="food-form-sheet">
-          <p className="mono text-[10px] tracking-[0.14em] uppercase t3 flex items-center gap-1.5 pb-0.5">
-            <Pencil size={11} strokeWidth={2.5} /> Editing preset
-          </p>
+      {canEdit && showForm && form.editId && createPortal(
+        <Sheet open onClose={closeCustomForm} title="Edit plate">
+        <form className="food-entry-editor food-plate-sheet" onSubmit={event => { event.preventDefault(); submitCustom() }}>
+          <label>Name
           <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
             placeholder="Food name" aria-label="Food name" className="field w-full rounded-2xl px-4 py-3 text-sm outline-none" />
-          <div className="grid grid-cols-4 gap-2">
-            {['kcal', 'protein', 'carbs', 'fat'].map(f => (
+          </label>
+          <div className="food-editor-macros">
+            {['kcal', 'protein', 'carbs', 'fat'].map(f => <label key={f}>{f === 'kcal' ? 'Calories' : `${f} (g)`}
               <input key={f} value={form[f]} onChange={e => setForm({ ...form, [f]: e.target.value })}
-                placeholder={f} aria-label={f} type="number" min="0" inputMode="numeric"
+              placeholder={f} aria-label={f} type="number" min="0" step="any" inputMode="decimal"
                 className="field rounded-2xl px-2 py-3 text-sm outline-none text-center mono" />
-            ))}
+            </label>)}
           </div>
-          <div className="flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+          <div className="food-categories">
             {CATEGORIES.map(cat => (
               <button key={cat} type="button" onClick={() => setForm({ ...form, category: cat })}
                 className={`press mono text-[10px] tracking-[0.12em] uppercase font-semibold rounded-full px-3 py-1.5 flex-shrink-0 ${
@@ -641,20 +646,18 @@ export default function Food() {
               </button>
             ))}
           </div>
-          <button className="cash-action" onClick={submitCustom}>Save preset</button>
-        </div>
-      )}
+          <button className="cash-action" type="submit">Save preset</button>
+        </form>
+        </Sheet>, document.body)}
 
-      {canEdit && portionFor && (
-        <div className="food-form-sheet food-portion-sheet">
+      {canEdit && portionFor && createPortal(
+        <Sheet open onClose={() => { setPortionFor(null); setPortionVal('') }} title="Choose portion">
+        <div className="food-entry-editor food-plate-sheet food-portion-sheet">
           <div className="food-portion-head">
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold t1 truncate">{portionFor.name}</p>
-              <p className="mono text-[10px] t3 mt-0.5 truncate">{portionFor.kcal} kcal · {macroLine(portionFor)} · per 1</p>
+              <p className="text-[14px] font-semibold t1">{portionFor.name}</p>
+              <p className="mono text-[10px] t3 mt-0.5">{portionFor.kcal} kcal · {macroLine(portionFor)} · per plate</p>
             </div>
-            <button onClick={() => { setPortionFor(null); setPortionVal('') }} aria-label="Close portion picker" className="food-delete press">
-              <X size={12} strokeWidth={2.6} />
-            </button>
           </div>
           <div className="food-portion-chips">
             {PORTION_OPTIONS.map(f => (
@@ -664,8 +667,9 @@ export default function Food() {
               </button>
             ))}
           </div>
+          <label htmlFor="food-custom-portion">Custom portion multiplier</label>
           <div className="food-portion-custom">
-            <input type="number" inputMode="decimal" step="0.1" min="0" value={portionVal}
+            <input id="food-custom-portion" type="number" inputMode="decimal" step="0.1" min="0" value={portionVal}
               onChange={e => setPortionVal(e.target.value)} placeholder="e.g. 0.7"
               aria-label="Custom portion multiplier"
               onKeyDown={e => { if (e.key === 'Enter') addPortion(portionFor, parseFloat(portionVal)) }}
@@ -674,7 +678,7 @@ export default function Food() {
             <button onClick={() => addPortion(portionFor, parseFloat(portionVal))} disabled={!(parseFloat(portionVal) > 0)} className="food-portion-add press">Add</button>
           </div>
         </div>
-      )}
+        </Sheet>, document.body)}
 
       {entryEditor && <FoodEntryEditor key={entryEditor.entry.uid} entry={entryEditor.entry} day={entryEditor.day} onClose={() => setEntryEditor(null)} />}
     </div>

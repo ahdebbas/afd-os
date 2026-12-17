@@ -66,10 +66,10 @@ export function FoodProvider({ children }) {
     const uid = crypto.randomUUID()
     const entry = { ...item, ...values, time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), uid }
     setLogs(prev => ({ ...prev, [day]: [...(prev[day] || []), entry] }))
-    os?.announce(`FUEL +${item.kcal} kcal · ${item.protein || 0}P`, 'var(--acc-food)', {
+    os?.announce(`${entry.name} logged`, 'var(--acc-food)', {
       label: 'Undo',
       onClick: () => setLogs(previous => ({ ...previous, [day]: (previous[day] || []).filter(item => item.uid !== uid) }))
-    })
+    }, `${values.kcal.toLocaleString()} kcal · ${values.protein.toLocaleString()} g protein`)
   }
   const removeEntry = (uid, day = todayKey()) => {
     const ids = new Set(Array.isArray(uid) ? uid : [uid])

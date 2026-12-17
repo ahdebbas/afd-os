@@ -7,11 +7,12 @@ import { nextProgramWorkoutIdx, sessionProgramId } from '../../workoutPrograms'
 import WorkoutGymSelector from '../../WorkoutGymSelector'
 import WorkoutExerciseName from '../../WorkoutExerciseName'
 import WorkoutProgramGuide from '../../WorkoutProgramGuide'
-import { useWorkoutExercises } from '../../useWorkoutExercises'
-import { exerciseId, lastRecordedWeight, workoutSnapshot } from '../../workoutHistory'
+import WorkoutFocus from '../../WorkoutFocus'
+import { useWorkoutExercises, useWorkoutProgress, useWorkoutSwaps } from '../../useWorkoutExercises'
+import { checkedExercises, exerciseId, withWeight, workingWeight, workoutProgressKey, workoutSnapshot } from '../../workoutHistory'
 import { useClock, usePersistentState } from '../../hooks'
 import { useHomeGoals } from '../../useHomeGoals'
-import { bodyFatGoal, weeklyTrainingGoal } from '../../homeInsights'
+import { bodyFatGoal, daylineWorkout, weeklyTrainingGoal } from '../../homeInsights'
 import { dateKey } from '../../dates'
 import { useFood } from '../../store'
 import { useOs } from '../../os'
@@ -54,6 +55,8 @@ export default function FitnessPage() {
   const os = useOs()
   const { logs: foodLogs } = useFood()
   const [sessions, setSessions] = usePersistentState('afd-sessions', [], Array.isArray)
+  const [exerciseProgress, setExerciseProgress] = useWorkoutProgress()
+  const [swaps] = useWorkoutSwaps()
   const [inbody] = useInbodyReadings()
   const [metric, setMetric] = useState('weight')
 
@@ -61,18 +64,25 @@ export default function FitnessPage() {
   const todaySession = sessions.find(s => s.date === today)
   const { program, legacyProgram, exerciseCatalog, weights, setWeights, programId, activeProgramId, setActiveProgramId } =
     useWorkoutPrograms(todaySession ? sessionProgramId(todaySession) : undefined)
-  const suggested = nextProgramWorkoutIdx(program, sessions, programId)
+  const suggested = daylineWorkout({ date: today, programId, program, legacyProgram, sessions, session: todaySession, progress: exerciseProgress, swaps })?.day
+    ?? nextProgramWorkoutIdx(program, sessions, programId)
   const [selectedWorkout, setSelectedWorkout] = useState(null)
   const day = todaySession ? Math.max(0, Math.min(program.length - 1, sessionIdx(todaySession, program))) : selectedWorkout?.date === today && selectedWorkout.programId === programId ? selectedWorkout.index : suggested
   const done = !!todaySession
   const { exercises, swapExercise } = useWorkoutExercises({
     date: today, programId, day, program, legacyProgram, session: todaySession, setSessions,
   })
-  const effWeight = name => todaySession?.weights?.[name] ?? weights[name]
-    ?? lastRecordedWeight(sessions, name, today)?.weight ?? null
+  const progressKey = workoutProgressKey(today, program[day].name)
+  const completedExercises = checkedExercises(exerciseProgress, progressKey)
+  const nextExercise = exercises.find(exercise => !completedExercises.includes(exercise.name))
+  const toggleExercise = name => setExerciseProgress(previous => {
+    const checked = checkedExercises(previous, progressKey)
+    return { ...previous, [progressKey]: checked.includes(name) ? checked.filter(item => item !== name) : [...checked, name] }
+  })
+  const effWeight = name => workingWeight({ session: todaySession, weights, sessions, name, date: today, legacyProgram })
 
   const setWeight = (name, val) => {
-    setWeights(prev => { const next = { ...prev }; if (val == null) delete next[name]; else next[name] = val; return next })
+    setWeights(prev => withWeight(prev, name, val))
     if (todaySession) setSessions(prev => prev.map(s => {
       if (s.date !== today) return s
       const w = { ...(s.weights || {}) }; if (val == null) delete w[name]; else w[name] = val
@@ -131,13 +141,9 @@ export default function FitnessPage() {
     <div className="d-enter space-y-4">
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-4 items-start">
         {/* Workout console */}
-        <Card eyebrow="Workout" title={program[day].name}
-          actions={
-            <div className="flex items-center gap-2">
-              {done && <Badge tone="up"><Check size={11} /> logged</Badge>}
-              <Button size="sm" variant={done ? 'outline' : 'primary'} onClick={toggleDone}>{done ? 'Undo' : 'Finish workout'}</Button>
-            </div>
-          }>
+        <Card className="d-workout-console" aria-label="Workout">
+          <WorkoutFocus key={progressKey} name={todaySession?.name ?? program[day].name} date={today} exercises={exercises}
+            completed={completedExercises} logged={done} sessions={sessions} onComplete={toggleExercise} onLog={toggleDone} />
           <WorkoutGymSelector desktop value={activeProgramId} onChange={setActiveProgramId}
             loggedProgramId={todaySession ? sessionProgramId(todaySession) : undefined} />
           <WorkoutProgramGuide programId={programId} day={{ ...program[day], exercises }} desktop />
@@ -147,9 +153,12 @@ export default function FitnessPage() {
             <thead><tr><th style={{ width: 34 }}>#</th><th>Exercise</th><th>Sets</th><th style={{ textAlign: 'right' }}>Weight</th></tr></thead>
             <tbody>
               {exercises.map((e, i) => (
-                <tr key={`${today}:${programId}:${day}:${e.name}`}>
-                  <td className="d-num d-t3">{String(i + 1).padStart(2, '0')}</td>
-                  <td className="d-t1 font-medium"><WorkoutExerciseName exercise={e} sessions={sessions}
+                <tr key={`${today}:${programId}:${day}:${e.name}`} data-next={!done && nextExercise === e || undefined}>
+                  <td><button type="button" className="d-exercise-toggle d-num" aria-pressed={completedExercises.includes(e.name)}
+                    aria-label={`${completedExercises.includes(e.name) ? 'Mark incomplete' : 'Mark complete'}: ${e.name}`} onClick={() => toggleExercise(e.name)}>
+                    {completedExercises.includes(e.name) ? <Check size={15} aria-hidden="true" /> : i + 1}
+                  </button></td>
+                  <td className="d-t1 font-medium"><WorkoutExerciseName exercise={e} sessions={sessions} date={today}
                     catalog={exerciseCatalog.filter(item => !exercises.some((other, index) => index !== i && exerciseId(other.name) === exerciseId(item.name)))}
                     onSwap={name => swapExercise(i, name)} desktop /></td>
                   <td className="d-num">{e.sets}{e.perLeg ? ' /leg' : ''}
@@ -160,6 +169,7 @@ export default function FitnessPage() {
               ))}
             </tbody>
           </table>
+          <Button className="mt-3" variant={done ? 'outline' : 'primary'} onClick={toggleDone}>{done ? 'Undo workout' : 'Finish workout'}</Button>
         </Card>
 
         {/* Right rail — small cards stacked to match the console height */}

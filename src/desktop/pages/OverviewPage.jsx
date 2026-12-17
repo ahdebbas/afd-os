@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Clock, Target, TrendingDown, TrendingUp, TriangleAlert, Zap } from 'lucide-react'
+import { ArrowRight, Clock, Target, TrendingDown, TrendingUp, TriangleAlert, WalletCards, Zap } from 'lucide-react'
 import { useFood } from '../../store'
-import { useQuotes } from '../../quotes'
+import { useQuotes, useQuotesMeta } from '../../quotes'
 import { useClock, usePersistentState } from '../../hooks'
 import { useHomeGoals } from '../../useHomeGoals'
-import { bodyFatGoal, weeklyTrainingGoal } from '../../homeInsights'
+import { bodyFatGoal, daylineLead, daylineWorkout, proteinGoal, weeklyTrainingGoal } from '../../homeInsights'
 import { dateKey } from '../../dates'
 import { DEFICIT_GOAL, TARGETS, FINANCE, propertyTotal, reconcileFinance, sarwaTotal, usd } from '../../data'
 import { useInbodyReadings } from '../../useInbodyReadings'
 import { useWorkoutPrograms } from '../../useWorkoutPrograms'
 import { nextProgramWorkoutIdx } from '../../workoutPrograms'
+import { useWorkoutProgress, useWorkoutSwaps } from '../../useWorkoutExercises'
+import { cashDueLabel, buildCashProjection, DEFAULT_CASH_PULSE, formatCash } from '../../cashPulse'
+import { WorkoutTape } from '../../TrajectoryHome'
 import { connectWhoop, fetchWhoopCalories, WHOOP_POLL_MS } from '../../whoop'
 import { isNativeApp } from '../../platform'
 import { fuelingFlag, projectBurn, recommendedIntake } from '../../whoopEnergy'
@@ -172,15 +175,22 @@ function WhoopInsightsCard({ whoop, eaten, protein }) {
 }
 
 export default function OverviewPage({ onNavigate }) {
-  const { totals, remaining, proteinLeft, entries, targets } = useFood()
+  const { totals, remaining, entries, targets } = useFood()
   const [{ goals }] = useHomeGoals()
   const quotes = useQuotes()
-  const today = dateKey(useClock())
+  const { status } = useQuotesMeta()
+  const now = useClock()
+  const today = dateKey(now)
   const [savedFinance] = usePersistentState('afd-finance', FINANCE)
   const finance = reconcileFinance(savedFinance)
   const [inbody] = useInbodyReadings()
-  const { program, programId } = useWorkoutPrograms()
   const [sessions] = usePersistentState('afd-sessions', [], Array.isArray)
+  const session = sessions.find(item => item.date === today)
+  const { program, programId, legacyProgram } = useWorkoutPrograms()
+  const [progress] = useWorkoutProgress()
+  const [swaps] = useWorkoutSwaps()
+  const [cash] = usePersistentState('afd-cash-pulse', DEFAULT_CASH_PULSE)
+  const { nextPayment } = buildCashProjection(cash, now)
   const [, setFoodDay] = usePersistentState('afd-food-day', today)
   const [, setFitnessDay] = usePersistentState('afd-fit-day', today)
   const navigate = destination => {
@@ -189,7 +199,11 @@ export default function OverviewPage({ onNavigate }) {
     onNavigate(destination)
   }
   const nextWorkout = program[nextProgramWorkoutIdx(program, sessions, programId)]?.name
-  const weekCount = weeklyTrainingGoal(sessions, goals.weeklyWorkouts, new Date(`${today}T12:00:00`)).current
+  const training = weeklyTrainingGoal(sessions, goals.weeklyWorkouts, now)
+  const weekCount = training.current
+  const workout = daylineWorkout({ date: today, programId, program, legacyProgram, sessions, session, progress, swaps })
+  const protein = proteinGoal(entries, goals.protein)
+  const lead = daylineLead(training, workout, protein)
   const bodyGoal = bodyFatGoal(inbody, goals.fatPct, new Date(`${today}T12:00:00`))
   const toGoal = bodyGoal.remaining?.toFixed(1) ?? null
   const msftValue = finance.msft.shares * (quotes?.MSFT?.price ?? finance.msft.price)
@@ -209,9 +223,32 @@ export default function OverviewPage({ onNavigate }) {
 
   return (
     <div className="d-enter space-y-4 overview-restored">
-      <p className="text-[14px] d-t2">{entries.length ? `${Math.abs(Math.round(remaining)).toLocaleString()} kcal ${remaining < 0 ? 'above' : 'to'} target and ${Math.max(0, Math.round(proteinLeft))}g protein left, based on logged food.` : 'No meals logged today. Intake unknown.'}</p>
+      <div className="d-dayline">
+        <section className="d-dayline-lead" aria-label="Next action">
+          <div>
+            <h2>{lead === 'workout' ? workout.name : lead === 'food' ? 'Log a meal' : 'Daily record'}</h2>
+            <p>{lead === 'workout' ? workout.next ? `Next: ${workout.next.name}` : 'Exercises complete. Log the workout to count it.'
+              : lead === 'food' ? protein.invalid ? 'Review the nutrition values in Food.' : protein.available ? `${protein.remaining} g protein to target.` : 'No meals logged today.'
+                : 'Daily targets are covered.'}</p>
+            <button type="button" onClick={() => navigate(lead === 'workout' ? 'fitness' : 'food')}>
+              {lead === 'workout' ? workout.completed ? 'Resume workout' : 'Open workout' : lead === 'food' && !protein.invalid ? 'Log a meal' : 'View food log'}
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+          {lead === 'workout' && <WorkoutTape workout={workout} />}
+        </section>
+        <div className="d-dayline-stops">
+          <button type="button" onClick={() => navigate('fitness')}>
+            <Target size={19} aria-hidden="true" /><span><strong>Training this week</strong><small>{weekCount} of {goals.weeklyWorkouts} sessions</small></span><ArrowRight size={16} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => navigate('cash')}>
+            <WalletCards size={19} aria-hidden="true" /><span><strong>{nextPayment?.name ?? 'Cash planner'}</strong>
+              <small>{nextPayment ? `${formatCash(nextPayment.amount)} · ${cashDueLabel(nextPayment, now)}` : 'No upcoming payments in the plan'}</small></span><ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
       <div className="grid grid-cols-1 min-[1200px]:grid-cols-3 gap-4">
-        <Card eyebrow="Food · today" title="Fuel" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('food')}>Open</Button>}>
+        <Card title="Nutrition" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('food')}>Open Food</Button>}>
           <div className="flex items-center gap-4">
             <Ring pct={totals.kcal / TARGETS.kcal} size={104} stroke={9} color={remaining < 0 ? 'var(--d-down)' : 'var(--d-accent)'}>
               <div>
@@ -226,7 +263,7 @@ export default function OverviewPage({ onNavigate }) {
             </div>
           </div>
         </Card>
-        <Card eyebrow="Fitness" title="Training" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('fitness')}>Open</Button>}>
+        <Card title="Training" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('fitness')}>Open Fitness</Button>}>
           <div className="flex items-center gap-4">
             <Ring pct={bodyGoal.progress ?? 0} size={104} stroke={9} color="var(--d-accent)">
               <div><span className="text-[24px] font-semibold d-t1 d-num">{bodyGoal.current ?? '—'}<span className="text-[13px] d-t3">%</span></span><div className="text-[10px] d-t3 mt-1">body fat</div></div>
@@ -237,15 +274,17 @@ export default function OverviewPage({ onNavigate }) {
             </div>
           </div>
         </Card>
-        <Card eyebrow="Finance" title="Capital" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('finance')}>Open</Button>}>
+        <Card title="Tracked assets" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('finance')}>Open</Button>}>
           <NumberFlow value={total} format={usd} className="d-h1 d-t1 block leading-none break-words" />
-          <div className="flex items-center gap-2 mt-2">{msftChange != null && <Badge tone={msftChange >= 0 ? 'up' : 'down'}>{msftChange >= 0 ? '+' : ''}{msftChange.toFixed(2)}% MSFT</Badge>}<span className="text-[12px] d-t3">{quotes?.MSFT ? 'live' : 'last known prices'}</span></div>
+          <div className="flex items-center gap-2 mt-2">{msftChange != null && <Badge tone={msftChange >= 0 ? 'up' : 'down'}>{msftChange >= 0 ? '+' : ''}{msftChange.toFixed(2)}% MSFT</Badge>}
+            <span className="text-[12px] d-t3">{status === 'live' ? 'Synced prices' : quotes?.MSFT ? 'Cached prices' : 'Recorded values'}</span>
+          </div>
           <div className="mt-4 space-y-2">{[['Trading', msftValue + tradeValue], ['Sarwa Invest', sarwaValue], ['Property', propertyValue]].map(([label, value]) => <div key={label} className="flex items-center justify-between text-[12px]"><span className="d-t2">{label}</span><span className="d-num d-t1">{usd(value)}</span></div>)}</div>
         </Card>
       </div>
       <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,.9fr)] gap-4">
         <WhoopInsightsCard whoop={whoop} eaten={totals.kcal} protein={totals.protein} />
-        <Card eyebrow={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`} title="Today's log" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('food')}>Food</Button>}>
+        <Card title="Today's log" actions={<Button size="sm" variant="ghost" icon={ArrowRight} onClick={() => navigate('food')}>Food</Button>}>
           {!entries.length ? <p className="text-[13px] d-t3">Nothing logged yet.</p> : <div className="space-y-0.5 -mx-1">{entries.slice(-5).reverse().map(entry => <div key={entry.uid} className="flex items-center justify-between px-1 py-1.5 gap-2"><div className="flex items-center gap-2.5 min-w-0"><span className="text-[11px] d-t3 d-num w-10">{entry.time}</span><span className="text-[13px] d-t1 truncate">{entry.name}</span></div><span className="text-[12px] d-num d-t2 shrink-0">{entry.kcal} kcal</span></div>)}</div>}
         </Card>
       </div>

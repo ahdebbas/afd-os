@@ -10,7 +10,7 @@ import {
   formatCash,
   reconcileCashPulse,
   monthKey,
-  setCommitmentCoverage,
+  setPaymentCoverage,
   setCommitmentActive,
   addMonths,
   monthLabel,
@@ -119,21 +119,7 @@ export default function Cash() {
     setBalanceOpen(true)
   }
 
-  const toggleItem = (item, month) => {
-    if (item.type === 'recurring') {
-      setCash(current => setCommitmentCoverage(reconcileCashPulse(current), item.id, month, !item.covered))
-      return
-    }
-    setCash(current => {
-      const normalized = reconcileCashPulse(current)
-      return {
-        ...normalized,
-        oneOffs: normalized.oneOffs.map(oneOff => oneOff.id === item.id
-          ? { ...oneOff, coveredAt: oneOff.coveredAt ? null : new Date().toISOString() }
-          : oneOff),
-      }
-    })
-  }
+  const toggleItem = item => setCash(current => setPaymentCoverage(current, item, !item.covered))
 
   const savePayment = item => {
     const key = editor.kind === 'commitment' ? 'commitments' : 'oneOffs'
@@ -156,16 +142,16 @@ export default function Cash() {
     <div className="module-layout cash-layout space-y-4 cash-page" style={{ '--acc': 'var(--acc-cash)' }}>
       <div className="cash-support">
       <section className="panel p-5 cash-overview">
-        <div className="flex items-center justify-between mb-3">
-          <Label>Cash pulse</Label>
+        <div className="cash-section-heading flex items-center justify-between mb-3">
+          <Label>Current cash</Label>
           <button onClick={openBalance} className="cash-icon-button press chip rounded-lg flex items-center justify-center" aria-label="Edit current cash">
             <Settings2 size={14} /> <span>Update cash</span>
           </button>
         </div>
-        <p className="mono text-[10px] uppercase tracking-[0.12em] t3">Current cash</p>
-        <Odometer value={state.currentCash} format={value => formatCash(value, state.currency)} className="cash-balance display font-bold t1" />
+        {projection.hasSnapshot ? <Odometer value={state.currentCash} format={value => formatCash(value, state.currency)} className="cash-balance display font-bold t1" />
+          : <p className="cash-balance t2">Not recorded</p>}
         <p className="mono text-[9px] t3 mt-1">
-          {state.cashAsOf ? `Updated ${new Date(state.cashAsOf).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Set your available cash snapshot'}
+          {projection.hasSnapshot ? `Updated ${new Date(state.cashAsOf).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Set your available cash snapshot'}
         </p>
         <CashForecast projection={projection} />
       </section>
@@ -174,9 +160,10 @@ export default function Cash() {
       </div>
       <div className="cash-main">
       <CashMonths projection={projection} onToggle={toggleItem} />
+      </div>
 
-      <section className="panel p-5">
-        <div className="flex items-center justify-between mb-2">
+      <section className="panel p-5 cash-one-offs" aria-label="Planned one-offs">
+        <div className="cash-section-heading flex items-center justify-between mb-2">
           <Label><CalendarClock size={12} /> Planned one-offs</Label>
           <button onClick={() => setEditor({ kind: 'one-off', item: null })} className="cash-icon-button press acc-chip rounded-lg flex items-center justify-center" aria-label="Add planned payment">
             <Plus size={15} /> <span>Add payment</span>
@@ -197,35 +184,38 @@ export default function Cash() {
         ))}
       </section>
 
-      <details className="panel p-5 group" aria-label="Monthly commitments">
+      <details className="panel p-5 group cash-commitments" aria-label="Monthly commitments">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 list-none [&::-webkit-details-marker]:hidden">
-          <span className="mono text-[10px] tracking-[0.08em] uppercase t3 flex items-center gap-2">
+          <span className="cash-commitments-title mono text-[10px] tracking-[0.08em] uppercase t3 flex items-center gap-2">
             <WalletCards size={12} /> Monthly commitments ({state.commitments.length})
           </span>
           <ChevronDown size={16} className="t3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <div className="mt-2">
-          <div className="flex justify-end">
+          <div className="cash-commitment-toolbar flex justify-end">
             <button onClick={() => setEditor({ kind: 'commitment', item: null })} className="cash-icon-button press acc-chip rounded-lg flex items-center justify-center" aria-label="Add monthly commitment">
-              <Plus size={15} />
+              <Plus size={15} /><span>Add commitment</span>
             </button>
           </div>
           {state.commitments.map((item, index) => (
-            <div key={item.id} className={`flex items-center gap-3 py-3 ${index > 0 ? 'hairline-t' : ''}`}>
-              <span className={`w-2 h-2 rounded-full ${item.active ? 'bg-[var(--up)]' : 'bg-[var(--ink-3)]'}`} />
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-semibold t1 truncate">{item.name}</p>
-                <p className="text-[12px] t3">{item.amount > 0 ? `${formatCash(item.amount, state.currency)} · due ${item.dueDay}` : 'Amount not set'}{!item.active ? ' · paused' : ''}{item.endMonth ? ` · ends ${monthLabel(item.endMonth)}` : ''}</p>
-                <CoverageControl item={item} state={state} setCash={setCash} />
+            <div key={item.id} className={`cash-commitment-row ${index > 0 ? 'hairline-t' : ''}`}>
+              <div className="cash-commitment-info">
+                <p className="cash-commitment-name">{item.name}</p>
+                <p className="cash-commitment-details">
+                  <span>{item.amount > 0 ? formatCash(item.amount, state.currency) : 'Amount not set'}</span>
+                  {item.amount > 0 && <span>Due {item.dueDay}</span>}
+                  {!item.active && <span>Paused</span>}
+                  {item.endMonth && <span>Ends {monthLabel(item.endMonth)}</span>}
+                </p>
               </div>
-              <button onClick={() => setEditor({ kind: 'commitment', item })} className="cash-icon-button press chip rounded-lg flex items-center justify-center t2" aria-label={`Edit ${item.name}`}>
-                <Pencil size={13} />
+              <CoverageControl item={item} state={state} setCash={setCash} />
+              <button onClick={() => setEditor({ kind: 'commitment', item })} className="cash-commitment-edit cash-icon-button press flex items-center justify-center t2" aria-label={`Edit ${item.name}`}>
+                <Pencil size={17} />
               </button>
             </div>
           ))}
         </div>
       </details>
-      </div>
 
       {createPortal(<div style={{ '--acc': 'var(--acc-cash)' }}><Sheet open={balanceOpen} onClose={() => setBalanceOpen(false)} title="Current cash">
         <form onSubmit={saveBalance} className="space-y-3">

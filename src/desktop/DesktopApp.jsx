@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   LayoutGrid, UtensilsCrossed, Dumbbell, Wallet, Landmark, Search, Plus, Settings,
-  Sun, Moon, Monitor, CornerDownLeft, Command as CommandIcon,
+  Sun, Moon, Monitor, CornerDownLeft, Timer,
 } from 'lucide-react'
 import { IconButton } from './primitives'
 import OverviewPage from './pages/OverviewPage'
@@ -9,6 +9,9 @@ import FoodPage from './pages/FoodPage'
 import FitnessPage from './pages/FitnessPage'
 import FinancePage from './pages/FinancePage'
 import CashPage from './pages/CashPage'
+import BrandMark from '../BrandMark'
+import OsNotice from '../OsNotice'
+import { useOs } from '../os'
 
 const NAV = [
   { id: 'today', label: 'Overview', Icon: LayoutGrid, hint: '⌘1' },
@@ -87,6 +90,7 @@ export default function DesktopApp({
   onCycleShell,
 }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const { toast, timer, cancelTimer } = useOs()
   const activeNav = NAV.find(n => n.id === tab) || NAV[0]
   const Page = PAGES[tab] || OverviewPage
   const now = new Date()
@@ -111,17 +115,12 @@ export default function DesktopApp({
   ], [dark, nextShellLabel, onTabChange, onOpenLog, onToggleTheme, onCycleShell, onOpenSettings])
 
   return (
-    <div className="dsk h-dvh w-full flex" style={{ background: 'var(--d-bg)' }}>
+    <div className="dsk ink-ice h-dvh w-full flex">
       {/* Sidebar */}
-      <aside className="w-[232px] shrink-0 flex flex-col px-3 py-4 d-divider-l" style={{ borderLeft: 'none', borderRight: '1px solid var(--d-border)' }}>
-        <div className="flex items-center gap-2.5 px-2 pb-4">
-          <span className="grid place-items-center w-8 h-8 rounded-[9px]" style={{ background: 'var(--d-accent)', color: 'var(--d-on-accent)' }}>
-            <CommandIcon size={17} strokeWidth={2.4} />
-          </span>
-          <div className="leading-tight">
-            <div className="text-[14px] font-semibold d-t1">Baseline</div>
-            <div className="text-[11px] d-t3">Personal dashboard</div>
-          </div>
+      <aside className="d-sidebar flex flex-col px-3 py-4">
+        <div className="dayline-brand px-2 pb-4">
+          <BrandMark />
+          <strong>afd-os</strong>
         </div>
 
         <button onClick={() => setPaletteOpen(true)}
@@ -155,17 +154,21 @@ export default function DesktopApp({
 
       {/* Main */}
       <main className="flex-1 min-w-0 flex flex-col">
-        <header className="h-[60px] shrink-0 flex items-center justify-between gap-4 px-6 d-divider" style={{ borderTop: 'none', borderBottom: '1px solid var(--d-border)' }}>
+        <header className="d-workspace-head">
           <div className="min-w-0">
-            {tab !== 'food' && <div className="d-eyebrow">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>}
-            <h1 className="text-[19px] font-semibold d-t1 leading-tight">{activeNav.label}</h1>
+            <h1>{activeNav.label}</h1>
+            {tab === 'today' && <p>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>}
           </div>
           <div className="flex items-center gap-2">
+            {timer && <button type="button" className="os-timer" onClick={cancelTimer} aria-label="Cancel rest timer">
+              <Timer size={15} aria-hidden="true" /> {Math.floor(timer.remaining / 60)}:{String(timer.remaining % 60).padStart(2, '0')}
+            </button>}
             <button onClick={() => setPaletteOpen(true)} className="d-btn d-btn-outline d-btn-sm">
               <Search size={13} /> Search <span className="d-kbd">⌘K</span>
             </button>
           </div>
         </header>
+        <OsNotice toast={toast} className="d-workspace-notice" />
 
         <div className="flex-1 min-h-0 d-scroll">
           <div className="max-w-[1440px] mx-auto px-7 py-6">

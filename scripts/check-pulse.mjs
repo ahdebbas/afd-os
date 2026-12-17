@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DEFAULT_HOME_STATE } from '../src/homeGoals.js'
+import { FITNESS, TARGETS } from '../src/data.js'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = process.env.PULSE_URL || 'http://127.0.0.1:5173'
@@ -20,6 +22,7 @@ const fixture = {
   'afd-theme-dark': false,
   'afd-tab': 'today',
   'afd-shell-mode': 'auto',
+  'afd-home-v1': { ...DEFAULT_HOME_STATE, view: 'classic' },
   'afd-food-log': { [yesterdayKey]: [{ uid: 'fixture-meal', name: 'Test lunch', kcal: 600, protein: 40, carbs: 60, fat: 20, time: '12:00 PM' }] },
   'afd-cash-pulse': {
     currency: 'QAR', currentCash: 30000, cashAsOf: today.toISOString(), coverage: {}, oneOffs: [],
@@ -145,7 +148,9 @@ try {
   console.log('PASS: reversible advance coverage, preview totals, keyboard month tabs, end-month persistence, edit amounts, deletion confirmation and cash synchronization')
 
   await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Food', exact: true }).click()
-  await page.getByLabel('Log date', { exact: true }).fill(yesterdayKey)
+  const foodPage = page.locator('.screen-scroll[aria-hidden="false"]')
+  await foodPage.locator('.food-date-disclosure > summary').click()
+  await foodPage.getByLabel('Selected date', { exact: true }).fill(yesterdayKey)
   await page.getByRole('button', { name: 'Edit Test lunch', exact: true }).click()
   await page.getByLabel('Portion multiplier', { exact: true }).fill('0.5')
   await page.getByRole('button', { name: 'Save meal', exact: true }).click()
@@ -157,17 +162,59 @@ try {
   await page.getByRole('button', { name: 'Add Keto Pizza', exact: true }).click()
   log = await page.evaluate(day => JSON.parse(localStorage.getItem('afd-food-log'))[day], yesterdayKey)
   assert.equal(log.length, 2)
+  const plateCalories = log[1].kcal
+  await page.getByRole('button', { name: 'Choose portion for Keto Pizza', exact: true }).click()
+  const portionDialog = page.getByRole('dialog', { name: 'Choose portion', exact: true })
+  const multiplier = portionDialog.getByRole('spinbutton', { name: 'Custom portion multiplier', exact: true })
+  await multiplier.fill('0.5')
+  for (const width of [956, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.equal(await multiplier.inputValue(), '0.5')
+    assert.equal(await multiplier.evaluate(element => element === document.activeElement), true)
+    const bounds = await portionDialog.locator('.sheet-panel').boundingBox()
+    assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= 845)
+  }
+  await portionDialog.getByRole('button', { name: 'Add ½ portion', exact: true }).click()
+  await portionDialog.waitFor({ state: 'hidden' })
+  log = await page.evaluate(day => JSON.parse(localStorage.getItem('afd-food-log'))[day], yesterdayKey)
+  assert.equal(log.length, 3)
+  assert.equal(log[2].kcal, Math.round(plateCalories / 2))
+  assert.equal(log[2].portion, 0.5)
+  await page.getByRole('button', { name: 'Edit plates', exact: true }).click()
+  await foodPage.getByRole('region', { name: 'Plates', exact: true }).getByRole('button', { name: 'Edit Keto Pizza', exact: true }).click()
+  const plateEditor = page.getByRole('dialog', { name: 'Edit plate', exact: true })
+  await plateEditor.getByLabel('kcal', { exact: true }).fill(String(plateCalories + 1))
+  await plateEditor.getByRole('button', { name: 'Save preset', exact: true }).click()
+  await plateEditor.waitFor({ state: 'hidden' })
+  assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('afd-presets')))).find(plate => plate.name === 'Keto Pizza').kcal, plateCalories + 1)
+  await page.evaluate(async ({ day, target }) => {
+    const { applyCloudState } = await import('/src/cloudSync.js')
+    applyCloudState('afd-food-log', { [day]: [{ uid: 'over-target', name: 'Example meal', kcal: target + 250, protein: 40, carbs: 60, fat: 20 }] })
+  }, { day: yesterdayKey, target: TARGETS.kcal })
+  await foodPage.locator('.food-fuel-label').filter({ hasText: 'kcal over' }).waitFor()
+  assert.equal(await foodPage.locator('.food-fuel-kcal').getAttribute('aria-label'), '250')
+  assert.equal(await foodPage.getByRole('progressbar', { name: 'Calorie target progress', exact: true }).getAttribute('aria-valuenow'), '100')
+  await page.evaluate(async ({ day, log }) => {
+    const { applyCloudState } = await import('/src/cloudSync.js')
+    applyCloudState('afd-food-log', { [day]: log })
+  }, { day: yesterdayKey, log })
   await page.reload()
-  assert.equal(await page.getByLabel('Log date', { exact: true }).inputValue(), yesterdayKey)
+  await foodPage.locator('.food-date-disclosure > summary').click()
+  assert.equal(await foodPage.getByLabel('Selected date', { exact: true }).inputValue(), yesterdayKey)
+  assert.equal(await foodPage.locator('.food-preset-card').filter({ has: page.getByRole('button', { name: 'Add Keto Pizza', exact: true }) }).locator('.food-preset-calories').innerText(), `${plateCalories + 1} kcal`)
   await page.screenshot({ path: join(output, 'food-mobile.png') })
-  console.log('PASS: backfill, portion correction, delete/undo and preserved date after reload')
+  console.log('PASS: backfill, portion sheets and resizing, plate editing and persistence, over-target summary, delete/undo and preserved date after reload')
 
   await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Fitness', exact: true }).click()
-  await page.getByText('Next exercise', { exact: true }).waitFor()
+  await page.getByRole('region', { name: 'Workout progress', exact: true }).getByRole('button', { name: 'Mark exercise complete' }).waitFor()
   await page.screenshot({ path: join(output, 'fitness-mobile.png') })
 
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
+    await page.evaluate(async width => {
+      const { applyCloudState } = await import('/src/cloudSync.js')
+      applyCloudState('afd-shell-mode', width < 1024 ? 'mobile' : 'desktop')
+    }, width)
     const nav = width < 1024 ? page.getByRole('navigation', { name: 'Modules' }) : page.getByRole('navigation', { name: 'Sections' })
     await nav.getByRole('button', { name: width < 1024 ? 'Today' : /Overview/ }).click()
     await page.locator(width < 1024 ? '.today-restored' : '.overview-restored').waitFor()
@@ -218,6 +265,10 @@ try {
   assert.equal(paused.commitments[0].pausedPeriods.length, 1)
   console.log('PASS: desktop pause preserves current obligations and removes future payments')
   await page.setViewportSize({ width: 390, height: 900 })
+  await page.evaluate(async () => {
+    const { applyCloudState } = await import('/src/cloudSync.js')
+    applyCloudState('afd-shell-mode', 'mobile')
+  })
   await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Finance', exact: true }).click()
   let marketChange = page.getByRole('region', { name: 'Market value change', exact: true })
   await marketChange.getByText('No earlier snapshot to compare.', { exact: true }).waitFor()
@@ -242,6 +293,15 @@ try {
   marketChange = page.getByRole('region', { name: 'Market value change', exact: true })
   await marketChange.getByRole('table').waitFor()
   for (const days of [3, 9, 35]) await marketChange.getByRole('rowheader', { name: `${days} days`, exact: true }).waitFor()
+  await page.setViewportSize({ width: 956, height: 666 })
+  const portfolioLayout = await page.locator('.screen-scroll[aria-hidden="false"] .finance-layout').evaluate(element => {
+    const hero = element.querySelector('.finance-overview').getBoundingClientRect()
+    const trading = element.querySelector('[aria-label="Trading"]').getBoundingClientRect()
+    const performance = element.querySelector('[aria-label="Market value change"]').getBoundingClientRect()
+    return { topOffset: Math.abs(trading.top - performance.top), heroGap: trading.top - hero.bottom }
+  })
+  assert.ok(portfolioLayout.topOffset < 1 && portfolioLayout.heroGap >= 12 && portfolioLayout.heroGap <= 24, JSON.stringify(portfolioLayout))
+  await page.setViewportSize({ width: 390, height: 900 })
   await marketChange.getByText('Purchases, sales, and property excluded.', { exact: false }).waitFor()
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -273,14 +333,16 @@ try {
     if (url.pathname.startsWith('/yq/')) return route.abort()
     return route.continue()
   })
-  await reviewContext.addInitScript(day => {
+  await reviewContext.addInitScript(({ day, homeState }) => {
     window.reviewUser = null
     if (sessionStorage.getItem('review-ready')) return
     localStorage.setItem('afd-tab', JSON.stringify('food'))
+    localStorage.setItem('afd-home-v1', JSON.stringify({ ...homeState, view: 'classic' }))
     localStorage.setItem('afd-food-day', JSON.stringify(day))
+    localStorage.setItem('afd-food-log', JSON.stringify({ [day]: [{ uid: 'review-sync', name: 'Imported review meal', kcal: 300, protein: 20, carbs: 30, fat: 10 }] }))
     localStorage.setItem('afd-presets', JSON.stringify([{ id: 'p2', name: 'Edited pizza', kcal: 999, protein: 40, carbs: 30, fat: 20, category: 'Meals' }]))
     sessionStorage.setItem('review-ready', 'true')
-  }, todayKey)
+  }, { day: todayKey, homeState: DEFAULT_HOME_STATE })
   const review = await reviewContext.newPage()
   review.on('pageerror', error => errors.push(error.message))
   await review.goto(origin)
@@ -308,13 +370,14 @@ try {
     return {
       cash: JSON.parse(localStorage.getItem('afd-cash-pulse')).currentCash,
       preserve: cloud.shouldPreserveHydrationChange('user1', 'user1', false, cloud.isCloudStateDirty('afd-cash-pulse')),
-      programSynced: cloud.CLOUD_STATE_KEYS.includes('afd-program-v2'),
+      programSynced: cloud.CLOUD_STATE_KEYS.includes('afd-program-v3'),
       progressSynced: cloud.CLOUD_STATE_KEYS.includes('afd-fit-exercise-progress'),
     }
   }), { cash: 12345, preserve: true, programSynced: true, progressSynced: true })
   assert.deepEqual(await review.evaluate(async () => {
-    const { FINANCE, holdingValue, sarwaTotal } = await import('/src/data.js')
-    const empty = { ...FINANCE.sarwa, holdings: FINANCE.sarwa.holdings.map(holding => ({ ...holding, units: 0 })) }
+    const { holdingValue, sarwaTotal } = await import('/src/data.js')
+    const { SAMPLE_FINANCE } = await import('/scripts/fixtures/finance.mjs')
+    const empty = { ...SAMPLE_FINANCE.sarwa, holdings: SAMPLE_FINANCE.sarwa.holdings.map(holding => ({ ...holding, units: 0 })) }
     return [holdingValue(empty.holdings[0], { 'ISDW.L': { price: 100 } }), sarwaTotal(empty, null)]
   }), [0, 0])
   await review.getByRole('button', { name: 'Add Edited pizza', exact: true }).click()
@@ -342,16 +405,16 @@ try {
   }
   await review.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: /Food/ }).click()
   await review.getByPlaceholder('kcal', { exact: true }).fill('-100')
-  await review.getByRole('button', { name: /Add to today/ }).click()
+  await review.getByRole('button', { name: 'Log meal', exact: true }).click()
   assert.equal(await review.getByPlaceholder('kcal', { exact: true }).inputValue(), '-100')
   assert.ok(await review.evaluate(() => Object.values(JSON.parse(localStorage.getItem('afd-food-log'))).flat().every(entry => entry.kcal >= 0)))
-  await review.evaluate(day => {
-    localStorage.setItem('afd-sessions', JSON.stringify([{ date: day, idx: 0, name: 'Chest & Triceps', weights: {} }]))
+  await review.evaluate(({ day, name }) => {
+    localStorage.setItem('afd-sessions', JSON.stringify([{ date: day, idx: 0, name, weights: {} }]))
     localStorage.setItem('afd-tab', JSON.stringify('fitness'))
-  }, todayKey)
+  }, { day: todayKey, name: FITNESS.program[0].name })
   await review.reload()
-  await review.getByRole('button', { name: 'Undo', exact: true }).waitFor()
-  assert.equal(await review.locator('.d-card h3').first().innerText(), 'Chest & Triceps')
+  await review.getByRole('button', { name: 'Undo workout', exact: true }).waitFor()
+  assert.equal(await review.locator('.workout-focus h2').innerText(), FITNESS.program[0].name)
   await review.keyboard.press('Meta+l')
   const quickLog = review.getByRole('dialog', { name: 'Quick log', exact: true })
   await quickLog.waitFor()

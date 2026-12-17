@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Trophy, TriangleAlert, Flame, Beef, Zap, Dumbbell, Check, Plus, ArrowRight, ChevronDown } from 'lucide-react'
+import { Trophy, TriangleAlert, Flame, Beef, Zap, Check, Plus, ArrowRight, ChevronDown } from 'lucide-react'
 import { FITNESS, sessionIdx } from '../data'
 import { useWorkoutPrograms } from '../useWorkoutPrograms'
 import { useInbodyReadings } from '../useInbodyReadings'
-import { nextProgramWorkoutIdx, sessionProgramId, sessionsForProgram } from '../workoutPrograms'
+import { nextProgramWorkoutIdx, sessionProgramId } from '../workoutPrograms'
 import WorkoutGymSelector from '../WorkoutGymSelector'
 import WorkoutExerciseName from '../WorkoutExerciseName'
 import WorkoutProgramGuide from '../WorkoutProgramGuide'
-import { useWorkoutExercises } from '../useWorkoutExercises'
-import { exerciseId, exerciseName, exercisePR, lastRecordedWeight, workoutPRs, workoutSnapshot } from '../workoutHistory'
+import WorkoutFocus from '../WorkoutFocus'
+import { useWorkoutExercises, useWorkoutProgress } from '../useWorkoutExercises'
+import { checkedExercises, exerciseId, exerciseName, exercisePR, storedWeight, withWeight, workingWeight, workoutPRs, workoutProgressKey, workoutSnapshot } from '../workoutHistory'
 import { Gauge, Label, DayStrip, TrendChart } from '../ui'
 import { useOs } from '../os'
-import { useCurrentDaySelection, usePersistentState } from '../hooks'
+import { revealScreenSection, useCurrentDaySelection, usePersistentState } from '../hooks'
 import { dateKey, todayKey } from '../dates'
 import { fetchWhoopCalories, fetchWhoopCycles, WHOOP_POLL_MS } from '../whoop'
 import { useFood } from '../store'
@@ -29,12 +30,6 @@ const METRICS = [
 ]
 const shortDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const longDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-
-const relativeDay = dateStr => {
-  const d = new Date(dateStr + 'T00:00:00')
-  const diff = Math.round((new Date(todayKey() + 'T00:00:00') - d) / 86400000)
-  return diff <= 0 ? 'today' : diff === 1 ? 'yesterday' : `${diff}d ago`
-}
 
 /** Inline-editable weight cell: tap to type, commits on blur/Enter. */
 function WeightCell({ weight, flash, onCommit }) {
@@ -59,22 +54,22 @@ function WeightCell({ weight, flash, onCommit }) {
         onChange={e => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false) }}
         aria-label="Weight in kilograms"
-        className="field rounded-lg w-[66px] px-2 py-1.5 text-center mono text-[12px] outline-none" />
+        className="workout-weight field rounded-lg w-[66px] px-2 py-1.5 text-center mono text-[12px] outline-none" />
     )
   }
   return (
     <button onClick={start}
       aria-label={weight != null ? `Edit weight, ${weight} kilograms` : 'Add weight'}
-      className={`press rounded-lg px-2.5 py-1.5 mono text-[12px] w-[66px] text-center ${weight != null ? 'acc-chip font-semibold' : 'chip t3'} ${flash ? 'pr-flash' : ''}`}>
-      {weight != null ? weight : 'add'}<span className="text-[9px] t3 ml-0.5">kg</span>
+      className={`workout-weight press rounded-lg px-2.5 py-1.5 mono text-[12px] w-[66px] text-center ${weight != null ? 'acc-chip font-semibold' : 'chip t3'} ${flash ? 'pr-flash' : ''}`}>
+      {weight != null ? weight : 'Add'}<span className="text-[9px] t3 ml-0.5">kg</span>
     </button>
   )
 }
 
-function ExerciseRow({ exercise, index, weight, flash, completed, onToggle, onCommit, sessions, catalog, onSwap }) {
+function ExerciseRow({ exercise, index, weight, flash, completed, next, date, onToggle, onCommit, sessions, catalog, onSwap }) {
   return (
-    <div className={`workout-exercise-row flex justify-between items-start gap-2 py-2.5 ${index > 0 ? 'hairline-t' : ''} ${completed ? 'workout-exercise-complete' : ''}`}>
-      <span className="text-sm t1 font-medium flex items-start gap-2.5 min-w-0 flex-1 pr-1">
+    <div data-next={next || undefined} className={`workout-exercise-row flex justify-between items-start gap-2 py-2.5 ${index > 0 ? 'hairline-t' : ''} ${completed ? 'workout-exercise-complete' : ''}`}>
+      <span className="workout-exercise-identity text-sm t1 font-medium flex items-start gap-2.5 min-w-0 flex-1 pr-1">
         <button onClick={onToggle} aria-pressed={completed}
           aria-label={`${completed ? 'Mark incomplete' : 'Mark complete'}: ${exercise.name}`}
           className={`press workout-exercise-toggle grid place-items-center w-6 h-6 rounded-full flex-shrink-0 ${completed ? 'workout-exercise-check' : 'workout-exercise-pending'}`}>
@@ -82,9 +77,9 @@ function ExerciseRow({ exercise, index, weight, flash, completed, onToggle, onCo
             ? <Check size={13} strokeWidth={3} aria-hidden="true" />
             : <span className="mono text-[9px]">{String(index + 1).padStart(2, '0')}</span>}
         </button>
-        <WorkoutExerciseName exercise={exercise} sessions={sessions} catalog={catalog} onSwap={onSwap} />
+        <WorkoutExerciseName exercise={exercise} sessions={sessions} date={date} catalog={catalog} onSwap={onSwap} />
       </span>
-      <div className="flex items-center justify-end gap-2 flex-shrink-0">
+      <div className="workout-exercise-prescription flex items-center justify-end gap-2 flex-shrink-0">
         <span className={`workout-exercise-target mono text-[10px] t2 w-20 text-right pt-1.5 ${completed ? 'workout-exercise-target-complete' : ''}`}>
           {exercise.sets}{exercise.perLeg ? ' /leg' : ''}
           {exercise.rest != null && <span className="block text-[9px] t3">{exercise.rest}s rest</span>}
@@ -104,9 +99,7 @@ export default function Fitness() {
   const selSession = sessions.find(s => s.date === selDate)
   const { program, legacyProgram, exerciseCatalog, setProgram, weights, allWeights, setWeights, programId, activeProgramId, setActiveProgramId } =
     useWorkoutPrograms(selSession ? sessionProgramId(selSession) : undefined)
-  const programSessions = useMemo(() => sessionsForProgram(sessions, programId), [sessions, programId])
-  const [exerciseProgress, setExerciseProgress] = usePersistentState('afd-fit-exercise-progress', {},
-    v => v && typeof v === 'object' && !Array.isArray(v))
+  const [exerciseProgress, setExerciseProgress] = useWorkoutProgress()
   const [inbody, setInbody] = useInbodyReadings()
   const [flashPR, setFlashPR] = useState(null)
   const [exForm, setExForm] = useState({ open: false, name: '', sets: '' })
@@ -116,25 +109,22 @@ export default function Fitness() {
   const [selection, setSelection] = useState(null)
   const screenRef = useRef(null)
   const inbodyRef = useRef(null)
+  const workoutRef = useRef(null)
 
   useEffect(() => {
     let frame
     const onOpen = event => {
-      const date = event.detail?.date || todayKey()
+      const { date = todayKey(), section, workout } = event.detail ?? {}
       setSelDate(date)
-      setSelection(null)
-      if (event.detail?.section === 'inbody') {
+      setSelection(workout ? { ...workout, date } : null)
+      if (section === 'inbody') {
         setInForm(form => form.open ? form : { open: true, date, weight: '', smm: '', fatMass: '', fatPct: '' })
       }
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const screen = screenRef.current?.closest('.screen-scroll')
-        const form = inbodyRef.current
-        if (event.detail?.section === 'inbody' && screen && form) {
-          // Keep the horizontal carousel stationary while revealing the form.
-          screen.scrollTo({ top: screen.scrollTop + form.getBoundingClientRect().top - screen.getBoundingClientRect().top - 12 })
-          form.focus({ preventScroll: true })
-        } else screen?.scrollTo({ top: 0 })
+        if (section === 'inbody') revealScreenSection(inbodyRef.current)
+        else if (section === 'workout') revealScreenSection(workoutRef.current)
+        else screenRef.current?.closest('.screen-scroll')?.scrollTo({ top: 0 })
       })
     }
     window.addEventListener('afd-open-fitness', onOpen)
@@ -172,21 +162,14 @@ export default function Fitness() {
   const isToday = selDate === today
   const idxOf = s => sessionIdx(s, program)
 
-  // Most-recent-first, so the rotation suggestion follows the last workout actually done.
-  const ordered = useMemo(
-    () => [...programSessions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
-    [programSessions]
-  )
   const done = !!selSession
 
-  const lastLogged = ordered.find(s => idxOf(s) >= 0)
-  const suggested = nextProgramWorkoutIdx(program, sessions, programId)
+  const suggested = nextProgramWorkoutIdx(program, isToday ? sessions.filter(session => session.date <= today) : sessions, programId)
   const activeIdx = selSession ? Math.max(0, Math.min(program.length - 1, idxOf(selSession))) : suggested
 
   // Most recent logged weight per exercise across all sessions (oldest→newest so newer wins).
   // Effective weight in a cell: the selected day's snapshot, else current value, else last logged, else seed.
-  const effWeight = name => selSession?.weights?.[name] ?? weights[name]
-    ?? lastRecordedWeight(sessions, name, selDate)?.weight ?? null
+  const effWeight = name => workingWeight({ session: selSession, weights, sessions, name, date: selDate, legacyProgram })
 
   // Selected rotation day follows the suggestion / logged session, but a manual tap sticks.
   const day = !selSession && selection?.date === selDate && selection.programId === programId && selection.activeIdx === activeIdx
@@ -196,31 +179,25 @@ export default function Fitness() {
     date: selDate, programId, day, program, legacyProgram, session: selSession, setSessions,
   })
 
-  const progressKey = `${selDate}:${program[day].name}`
-  const completedExercises = exerciseProgress[progressKey] || []
-  const completedExerciseCount = exercises.filter(exercise => completedExercises.includes(exercise.name)).length
+  const progressKey = workoutProgressKey(selDate, program[day].name)
+  const completedExercises = checkedExercises(exerciseProgress, progressKey)
   const nextExercise = exercises.find(exercise => !completedExercises.includes(exercise.name))
   const toggleExercise = name => setExerciseProgress(prev => {
-    const current = prev[progressKey] || []
+    const current = checkedExercises(prev, progressKey)
     const next = current.includes(name) ? current.filter(item => item !== name) : [...current, name]
     return { ...prev, [progressKey]: next }
   })
 
   // Best weight per exercise across current values + every logged snapshot.
   const bestFor = name => {
-    return Math.max(+weights[name] || 0, exercisePR(sessions, name))
+    return Math.max(storedWeight(weights, name) ?? 0, exercisePR(sessions, name))
   }
 
   const prs = workoutPRs(sessions, allWeights).slice(0, 6)
 
   const monthlyRecap = useMemo(() => buildMonthlyWorkoutRecap({ sessions, inbody, weeklyTarget: goal.weeklyWorkouts, now: new Date(`${today}T12:00:00`) }), [sessions, inbody, goal.weeklyWorkouts, today])
 
-  const setGlobalWeight = (name, val) => setWeights(prev => {
-    const next = { ...prev }
-    if (val == null) delete next[name]
-    else next[name] = val
-    return next
-  })
+  const setGlobalWeight = (name, val) => setWeights(prev => withWeight(prev, name, val))
 
   const setWeight = (name, val) => {
     const prevBest = bestFor(name)
@@ -355,13 +332,11 @@ export default function Fitness() {
   return (
     <div ref={screenRef} className="module-layout fitness-layout space-y-4" style={{ '--acc': 'var(--acc-fit)' }}>
       {/* Day selector */}
-      <section className="panel p-4 fitness-calendar-panel">
+      <details className="fitness-calendar-panel" aria-label="Workout calendar">
+        <summary><span>{isToday ? 'Today' : dayLabel}</span><small>{weekCount} of {goal.weeklyWorkouts} sessions this week</small><ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="fitness-calendar-content">
         <DayStrip value={selDate} onChange={setSelDate} status={dayStatus} />
         <div className="fitness-calendar-stats">
-        <div className="mt-3 pt-3 hairline-t flex items-center justify-between">
-          <span className="mono text-[10px] tracking-[0.14em] uppercase t2 font-semibold">This week</span>
-          <span className="mono text-[10px] t2"><span className={weekCount >= goal.weeklyWorkouts ? 'acc' : 't1'}>{weekCount}</span> / {goal.weeklyWorkouts} sessions</span>
-        </div>
         <button onClick={() => setMonthExpanded(v => !v)} aria-expanded={monthExpanded}
           className="press w-full mt-2 pt-2 hairline-t flex items-center justify-between">
           <span className="mono text-[10px] tracking-[0.14em] uppercase t2 font-semibold">This month</span>
@@ -421,30 +396,22 @@ export default function Fitness() {
             </div>
           </div>
         )}
-      </section>
+        </div>
+      </details>
 
       <div className="fitness-workspace">
       <div className="fitness-main">
       {/* Workout — rotation + inline weights (backlog any day) */}
-      <section className="panel p-6 fitness-console">
+      <section className="panel p-6 fitness-console" ref={workoutRef} tabIndex={-1} aria-label="Workout">
+        <WorkoutFocus key={progressKey} name={selSession?.name ?? program[day].name} date={selDate} exercises={exercises}
+          completed={completedExercises} logged={done} sessions={sessions} onComplete={toggleExercise} onLog={toggleDone} />
         <WorkoutGymSelector value={activeProgramId} onChange={id => {
           setActiveProgramId(id)
           setExForm({ open: false, name: '', sets: '' })
         }} loggedProgramId={selSession ? sessionProgramId(selSession) : undefined} />
         <WorkoutProgramGuide programId={programId} day={{ ...program[day], exercises }} />
-        <div className="flex flex-wrap gap-2 items-center justify-between mb-1">
-          <Label><Dumbbell size={12} className="inline-block mr-0.5 -mt-0.5" /> {isToday ? 'Today’s workout' : `${dayLabel} workout`}</Label>
-          {lastLogged && (
-            <span className="mono text-[10px] t3">last · {program[idxOf(lastLogged)]?.name} {relativeDay(lastLogged.date)}</span>
-          )}
-        </div>
-
-        {!done && nextExercise && <div className="fitness-next-exercise">
-          <span>Next exercise</span><strong>{nextExercise.name}</strong>
-          <span>{nextExercise.sets}{lastRecordedWeight(sessions, nextExercise.name) ? ` · last recorded ${lastRecordedWeight(sessions, nextExercise.name).weight} kg` : ' · no recorded weight'}</span>
-        </div>}
         {/* Rotation strip */}
-        <div className={`grid ${program.length === 3 ? 'grid-cols-3' : program.length === 2 ? 'grid-cols-2' : 'grid-cols-4'} gap-1 chip rounded-2xl p-1 mb-4`}>
+        <div role="group" aria-label="Workout rotation" className={`workout-rotation grid ${program.length === 3 ? 'grid-cols-3' : program.length === 2 ? 'grid-cols-2' : 'grid-cols-4'} gap-1 chip rounded-2xl p-1 mb-4`}>
           {program.map((d, i) => {
             const selected = day === i
             // Split at the "&" so every tab renders as a consistent two-line label.
@@ -468,16 +435,14 @@ export default function Fitness() {
         {/* Exercise table */}
         <div className="fitness-table-heading flex items-center justify-between pb-2 mono text-[9px] tracking-[0.16em] uppercase t3">
           <div className="flex items-center gap-2">
-            <span>Exercise</span>
-            <span className={`workout-progress-count ${completedExerciseCount === exercises.length && exercises.length > 0 ? 'workout-progress-complete' : ''}`}>
-              {completedExerciseCount} of {exercises.length} done
-            </span>
+            <span>Exercises</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="w-20 text-right">Target</span>
             <span className="w-[66px] text-center">Weight</span>
           </div>
         </div>
+        <div className="fitness-exercises">
         {exercises.map((e, i) => (
           <ExerciseRow
             key={`${selDate}:${programId}:${day}:${e.name}`}
@@ -486,6 +451,8 @@ export default function Fitness() {
             weight={effWeight(e.name)}
             flash={flashPR === e.name}
             completed={completedExercises.includes(e.name)}
+            next={!done && e === nextExercise}
+            date={selDate}
             onToggle={() => toggleExercise(e.name)}
             onCommit={val => setWeight(e.name, val)}
             sessions={sessions}
@@ -493,6 +460,7 @@ export default function Fitness() {
             onSwap={name => swapExercise(i, name)}
           />
         ))}
+        </div>
 
         {/* Add exercise → saves to this day's template */}
         {exForm.open ? (
@@ -533,21 +501,21 @@ export default function Fitness() {
       {isToday && <WhoopEnergyPanel whoop={whoop} eaten={(foodLogs[today] || []).reduce((a, e) => a + e.kcal, 0)} protein={(foodLogs[today] || []).reduce((a, e) => a + (e.protein || 0), 0)} />}
 
       {/* Body module — InBody log */}
-      <section className="panel p-6">
-        <div className="flex items-center justify-between mb-4">
+      <section className="panel p-6 fitness-body">
+        <div className="fitness-body-heading flex items-center justify-between mb-4">
           <Label>Body module</Label>
-          <span className="mono text-[10px] t3">InBody · {longDate(latest.date)}</span>
+          <span className="mono text-[10px] t3">{readings.length ? `InBody · ${longDate(latest.date)}` : 'No readings yet'}</span>
         </div>
 
         {/* Fat% gauge + goal */}
-        <div className="flex items-center gap-4 mb-4">
+        <div className="fitness-body-summary flex items-center gap-4 mb-4">
           <Gauge pct={progress} size={132} label="Progress toward body fat goal">
-            <span className="display text-[32px] leading-none font-bold t1">{bodyGoal.current ?? '\u2014'}<span className="text-[16px] t3">%</span></span>
+            <span className="display text-[32px] leading-none font-bold t1">{bodyGoal.current ?? '\u2014'}{bodyGoal.available && <span className="text-[16px] t3">%</span>}</span>
             <span className="mono text-[9px] tracking-[0.08em] uppercase t3 mt-1.5">body fat</span>
           </Gauge>
           <div className="flex-1 space-y-2.5">
             <div className="acc-chip rounded-xl px-3 py-2">
-              <span className="mono text-[10px] tracking-[0.12em] uppercase">{toGoal} pts → goal {goal.fatPct}%</span>
+              <span className="mono text-[10px] tracking-[0.12em] uppercase">{bodyGoal.available ? `${toGoal} pts → goal ${goal.fatPct}%` : `Goal ${goal.fatPct}%`}</span>
             </div>
             {bodyGoal.latestDate && bodyGoal.latestDate !== latest.date && <p className="mono text-[10px] t3">Body fat last measured {longDate(bodyGoal.latestDate)}</p>}
             {firstReading && readings.length > 1 && (
@@ -560,16 +528,16 @@ export default function Fitness() {
         </div>
 
         {/* Metric switcher */}
-        <div className="grid grid-cols-4 gap-2 mb-3">
+        <div className="fitness-body-metrics grid grid-cols-4 gap-2 mb-3">
           {METRICS.map(m => {
             const sel = metric === m.key
-            const val = latest[m.key]
-            const d = prevReading ? val - prevReading[m.key] : null
+            const val = readings.length ? latest[m.key] : null
+            const d = val != null && prevReading?.[m.key] != null ? val - prevReading[m.key] : null
             return (
               <button key={m.key} onClick={() => setMetric(m.key)} aria-pressed={sel}
                 className={`press rounded-2xl py-2.5 px-1 text-center ${sel ? 'acc-chip' : 'chip'}`}>
                 <div className="mono text-[8px] tracking-[0.08em] uppercase t3 leading-tight min-h-[18px] flex items-center justify-center">{m.label}</div>
-                <div className="display text-[19px] font-bold leading-none t1 mt-0.5">{val}<span className="text-[9px] t3 ml-0.5">{m.unit}</span></div>
+                <div className="display text-[19px] font-bold leading-none t1 mt-0.5">{val ?? '\u2014'}{val != null && <span className="text-[9px] t3 ml-0.5">{m.unit}</span>}</div>
                 {d != null && Math.abs(d) >= 0.05 && (
                   <div className="mono text-[8px] t3 mt-1">{d > 0 ? '▲' : '▼'}{Math.abs(d).toFixed(1)}</div>
                 )}
@@ -697,14 +665,14 @@ export default function Fitness() {
       </section>
 
       {/* Constraints */}
-      <section className="panel px-5 py-4 flex gap-3 items-start border-l-4" style={{ borderLeftColor: 'var(--warn)' }}>
+      {injuries.length > 0 && <section className="panel px-5 py-4 flex gap-3 items-start border-l-4" style={{ borderLeftColor: 'var(--warn)' }}>
         <TriangleAlert size={17} strokeWidth={2.25} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--warn)' }} />
         <div className="text-[13px] leading-relaxed space-y-0.5" style={{ color: 'var(--warn)' }}>
           {injuries.map(([part, note]) => (
             <p key={part}><strong>{part}:</strong> {note}.</p>
           ))}
         </div>
-      </section>
+      </section>}
       </div>
       </div>
     </div>

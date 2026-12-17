@@ -46,7 +46,7 @@ function EmptyWhoop({ whoop, compact = false }) {
       ? 'WHOOP is connected; waiting for the current cycle burn.'
       : state === 'error'
         ? nativeApp ? 'WHOOP did not respond.' : 'WHOOP did not respond. Try again after reconnecting.'
-        : nativeApp ? 'Connect WHOOP from the Baseline website to add energy guidance.' : 'Connect WHOOP to turn burn, strain, and pace into food guidance.'
+        : nativeApp ? 'Connect WHOOP from the afd-os website to add energy guidance.' : 'Connect WHOOP to turn burn, strain, and pace into food guidance.'
 
   return (
     <section className={`panel ${compact ? 'p-5' : 'p-6'}`} style={{ '--acc': 'var(--acc-fit)' }}>
@@ -86,7 +86,13 @@ function DataHealth({ snap }) {
   )
 }
 
-export function WhoopEnergyPanel({ whoop, eaten = 0, protein = 0, compact = false }) {
+function Disclosure({ enabled, summary, children }) {
+  return enabled
+    ? <details className="whoop-details"><summary>{summary}</summary>{children}</details>
+    : children
+}
+
+export function WhoopEnergyPanel({ whoop, eaten = 0, protein = 0, compact = false, collapsible = false }) {
   const { targets } = useFood()
   const snap = whoopSnapshot(whoop, eaten)
   if (snap.state !== 'ready') return <EmptyWhoop whoop={whoop} compact={compact} />
@@ -129,12 +135,10 @@ export function WhoopEnergyPanel({ whoop, eaten = 0, protein = 0, compact = fals
             {' '}Intake may be incomplete.
           </>
         ) : (
-          <>
-            <span className="acc">{kcal(snap.burned)} kcal burned so far.</span>
-            {' '}No intake logged.
-          </>
+          'No intake logged.'
         )}
       </p>
+      <Disclosure enabled={collapsible} summary="Pace and history">
       <div className="mt-4 grid grid-cols-2 gap-2">
         <div className="chip rounded-2xl p-3 text-center">
           <div className={`display text-[22px] leading-none font-bold ${paceKnown ? paceAhead ? 'acc' : 'down' : 't1'}`}>
@@ -177,11 +181,12 @@ export function WhoopEnergyPanel({ whoop, eaten = 0, protein = 0, compact = fals
         </p>
       )}
       <DataHealth snap={snap} />
+      </Disclosure>
     </section>
   )
 }
 
-export function WhoopBudgetFooter({ whoop, eaten, protein = 0 }) {
+export function WhoopBudgetFooter({ whoop, eaten, protein = 0, collapsible = false }) {
   const { targets } = useFood()
   const snap = whoopSnapshot(whoop, eaten)
   if (snap.state === 'loading') return null
@@ -202,7 +207,7 @@ export function WhoopBudgetFooter({ whoop, eaten, protein = 0 }) {
     { label: 'Burned', value: kcal(snap.burned), cls: 't1' },
     { label: eaten > 0 ? (netDeficit ? 'Below burn' : 'Above burn') : 'Intake unknown', value: eaten > 0 ? kcal(Math.abs(snap.net)) : '—', cls: 't1' },
   ]
-  return (
+  const content = (
     <div className="mt-5 pt-4 hairline-t">
       <div className="grid grid-cols-3 gap-2">
         {kpis.map(k => (
@@ -224,4 +229,7 @@ export function WhoopBudgetFooter({ whoop, eaten, protein = 0 }) {
       )}
     </div>
   )
+  return collapsible
+    ? <details className="food-energy-details"><summary>WHOOP energy balance</summary>{content}</details>
+    : content
 }

@@ -6,7 +6,7 @@ import { useClock } from './hooks'
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 
 /** Odometer: digits roll vertically into place on mount and on change. */
-export function Odometer({ value, format = v => Math.round(v).toLocaleString('en-US'), className = '' }) {
+export function Odometer({ value, format = v => Math.round(v).toLocaleString('en-US'), className = '', 'aria-label': ariaLabel }) {
   const target = format(value)
   const [shown, setShown] = useState(() => target.replace(/[0-9]/g, '0'))
 
@@ -16,7 +16,7 @@ export function Odometer({ value, format = v => Math.round(v).toLocaleString('en
   }, [target])
 
   return (
-    <span className={`odo ${className}`} aria-label={target} role="text">
+    <span className={`odo ${className}`} style={{ '--value-chars': target.length }} aria-label={ariaLabel ?? target} role="text">
       {shown.split('').map((ch, i) =>
         /[0-9]/.test(ch) ? (
           <span key={i} className="odo-d" aria-hidden="true">
@@ -223,8 +223,8 @@ export function TrendChart({ data, color = 'var(--acc)', unit = '' }) {
 /** Monospace section label with leading tick. */
 export function Label({ children, className = '' }) {
   return (
-    <p className={`mono text-[10px] tracking-[0.08em] uppercase t3 flex items-center gap-2 ${className}`}>
-      <span className="w-1 h-1 rounded-full" style={{ background: 'var(--acc)' }} />
+    <p className={`ui-label mono text-[10px] tracking-[0.08em] uppercase t3 flex items-center gap-2 ${className}`}>
+      <span className="ui-label-dot w-1 h-1 rounded-full" style={{ background: 'var(--acc)' }} />
       {children}
     </p>
   )

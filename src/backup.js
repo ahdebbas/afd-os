@@ -11,6 +11,7 @@ const BACKUP_KEYS = [
   'afd-weights',
   'afd-inbody',
   'afd-program-v2',
+  'afd-program-v3',
   'afd-program-beirut-v1',
   'afd-program-beirut-v2',
   'afd-workout-swaps',
@@ -40,7 +41,7 @@ export function exportData() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `baseline-backup-${todayKey()}.json`
+  a.download = `afd-os-backup-${todayKey()}.json`
   document.body.appendChild(a)
   a.click()
   a.remove()
@@ -52,7 +53,7 @@ export async function importData(file) {
   const text = await file.text()
   const parsed = JSON.parse(text)
   if (!parsed || parsed.app !== 'afd-os' || !parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) {
-    throw new Error('Not a valid Baseline backup file')
+    throw new Error('Not a valid afd-os backup file')
   }
   let restored = 0
   for (const key of BACKUP_KEYS) {

@@ -6,6 +6,14 @@ const LOCAL_STATE_EVENT = 'afd-local-state'
 const reducedMotion = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+export function revealScreenSection(element) {
+  const screen = element?.closest('.screen-scroll')
+  if (!screen) return
+  // Scroll inside the active tab without moving the horizontal carousel.
+  screen.scrollTo({ top: screen.scrollTop + element.getBoundingClientRect().top - screen.getBoundingClientRect().top - 12 })
+  element.focus({ preventScroll: true })
+}
+
 /**
  * State persisted to localStorage. Reads are guarded against corrupted/legacy
  * data, writes are best-effort (quota/private-mode failures are swallowed),

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_CASH_PULSE, formatCash, buildCashProjection, coveredThrough, reconcileCashPulse, setCoverageMonths, setCommitmentActive } from './cashPulse.js'
+import { DEFAULT_CASH_PULSE, formatCash, buildCashProjection, coveredThrough, reconcileCashPulse, setCoverageMonths, setCommitmentActive, setPaymentCoverage } from './cashPulse.js'
 
 const now = new Date('2026-09-24T12:00:00')
 const base = {
@@ -43,6 +43,16 @@ test('advance coverage preserves cash and excludes only named months', () => {
   assert.equal(coveredThrough(undone, 'parents', now), '2026-09')
 })
 
+test('a saved zero balance is distinct from a missing, invalid, or future snapshot', () => {
+  const projection = cashAsOf => buildCashProjection({ ...base, currentCash: 0, cashAsOf }, now)
+  for (const stamp of [null, 'invalid', '2026-09-25T12:00:00']) {
+    assert.equal(projection(stamp).hasSnapshot, false)
+    assert.equal(projection(stamp).snapshotAgeDays, null)
+  }
+  assert.equal(projection(now.toISOString()).hasSnapshot, true)
+  assert.equal(projection(now.toISOString()).snapshotAgeDays, 0)
+})
+
 test('overdue payments survive month rollover without double counting', () => {
   const result = buildCashProjection(base, new Date('2026-10-05T12:00:00'))
   assert.equal(result.carryoverNeed, 3000)
@@ -57,6 +67,19 @@ test('unpaid old one-offs remain visible and paid ones do not', () => {
   assert.equal(buildCashProjection(state, now).carryoverNeed, 1500)
   state.oneOffs[0].coveredAt = now.toISOString()
   assert.equal(buildCashProjection(state, now).carryoverNeed, 0)
+})
+
+test('covering and undoing a payment affects only the selected obligation, never the saved balance', () => {
+  const plan = buildCashProjection(base, now)
+  const recurring = plan.nextPayment
+  const oneOff = plan.months[1].items.find(item => item.type === 'one-off')
+  const covered = setPaymentCoverage(setPaymentCoverage(plan.state, recurring, true), oneOff, true)
+  const after = buildCashProjection(covered, now)
+  assert.equal(after.nextPayment.id, 'parents')
+  assert.equal(after.nextMonthsNeed, plan.nextMonthsNeed - recurring.amount - oneOff.amount)
+  assert.equal(after.state.currentCash, base.currentCash)
+  assert.equal(after.state.cashAsOf, base.cashAsOf)
+  assert.deepEqual(setPaymentCoverage(setPaymentCoverage(covered, oneOff, false), recurring, false), plan.state)
 })
 
 test('month end and year boundaries produce real dates', () => {
