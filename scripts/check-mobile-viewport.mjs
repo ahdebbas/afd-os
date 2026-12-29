@@ -870,42 +870,13 @@ try {
       }
       await dock.getByRole('button', { name: 'Fitness', exact: true }).click()
       await exercise.getByRole('button', { name: 'Edit weight, 77.5 kilograms' }).waitFor()
-      await page.evaluate(async () => {
-        const { applyCloudState } = await import('/src/cloudSync.js')
-        applyCloudState('afd-shell-mode', 'mobile')
-      })
       await page.setViewportSize({ width: 1100, height: 820 })
       await checkDock()
-      await page.evaluate(async () => {
-        const { applyCloudState } = await import('/src/cloudSync.js')
-        applyCloudState('afd-shell-mode', 'desktop')
-      })
-      await page.locator('.dsk').waitFor()
-      assert.equal(await page.locator('[data-standalone]').count(), 0)
-      assert.equal(await page.locator('[style*="--app-viewport-height"]').count(), 0)
-      console.log(`PASS ${engine} ${standalone ? 'installed' : 'browser'} ${dark ? 'dark' : 'light'} ${homeView}: all tabs, adaptive columns, safe areas, folding, state, resume, keyboard, desktop switch`)
+      console.log(`PASS ${engine} ${standalone ? 'installed' : 'browser'} ${dark ? 'dark' : 'light'} ${homeView}: all tabs, adaptive columns, safe areas, folding, state, resume, keyboard`)
       await context.close()
       }
     }
   }
-  const desktopContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
-  await desktopContext.route('**/*', route => {
-    const url = new URL(route.request().url())
-    if (url.origin !== origin) return route.abort()
-    if (url.pathname === '/src/cloud.jsx') return route.fulfill({ contentType: 'application/javascript', body: 'export function CloudProvider({children}) { return children } export function CloudStatus() { return null }' })
-    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { connected: false } })
-    if (url.pathname.startsWith('/yq/')) return route.fulfill({ status: 503, body: 'Offline fixture' })
-    if (url.pathname === '/food-sync.json') return route.fulfill({ json: { logs: {} } })
-    return route.continue()
-  })
-  const desktopPage = await desktopContext.newPage()
-  desktopPage.on('pageerror', error => errors.push(error.message))
-  await desktopPage.goto(origin)
-  await desktopPage.locator('.dsk').waitFor()
-  await desktopPage.setViewportSize({ width: 840, height: 760 })
-  await desktopPage.getByRole('navigation', { name: 'Modules' }).waitFor()
-  await desktopContext.close()
-  console.log('PASS mouse-first Auto: desktop at wide width, touch layout below breakpoint')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

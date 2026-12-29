@@ -1,6 +1,15 @@
 // Pure WHOOP-energy math shared across screens. Kept JSX-free so it can export
 // freely without tripping react-refresh/only-export-components.
-import { TARGETS, DEFICIT_GOAL } from './data.js'
+import { TARGETS } from './data.js'
+
+// Device fetch time and hourly sampler time are not sensor timestamps.
+export function isFreshCycle(whoop, now = new Date()) {
+  if (!whoop?.connected || whoop.stale || whoop.error || whoop.end || !Number.isFinite(whoop.kcal) || whoop.kcal < 0) return false
+  const start = Date.parse(whoop.start)
+  const measured = Date.parse(whoop.measuredAt)
+  const age = +now - measured
+  return start <= measured && age >= 0 && age <= 3 * 3600000
+}
 
 // Fraction of the local day elapsed (0–1), based on the device clock.
 const dayFraction = (now = new Date()) =>
@@ -12,7 +21,9 @@ const dayFraction = (now = new Date()) =>
  * 06:00 (too little signal) or when burn data is missing.
  */
 export function projectBurn(whoop, now = new Date()) {
-  if (!whoop?.connected || whoop.kcal == null) return null
+  if (!isFreshCycle(whoop, now)) return null
+  const midnight = new Date(now).setHours(0, 0, 0, 0)
+  if (Date.parse(whoop.start) !== midnight) return null
   if (now.getHours() < 6) return null
   const frac = dayFraction(now)
   if (frac < 0.05) return null
@@ -21,29 +32,19 @@ export function projectBurn(whoop, now = new Date()) {
 }
 
 /**
- * Calories you can eat today and still land on the target deficit, given the
- * projected end-of-day burn. Clamped to a sane floor and the fixed food cap.
- */
-export function recommendedIntake(projectedBurn) {
-  if (projectedBurn == null) return null
-  const raw = projectedBurn - DEFICIT_GOAL
-  return Math.round(Math.max(1500, Math.min(TARGETS.kcal, raw)))
-}
-
-/**
  * Surface a single coaching flag when strain and intake are mismatched.
  * Returns { kind: 'under' | 'over' | 'protein', msg } or null.
  */
 export function fuelingFlag({ whoop, eaten = 0, protein = 0, proteinTarget = TARGETS.protein, projectedBurn = null, now = new Date() }) {
-  if (!whoop?.connected || whoop.kcal == null) return null
+  if (!whoop?.connected || whoop.kcal == null || whoop.stale || whoop.error) return null
   const strain = whoop.strain
-  const projectedNet = (projectedBurn ?? whoop.kcal) - eaten
+  const projectedNet = projectedBurn != null && projectBurn(whoop, now) != null ? projectedBurn - eaten : null
   const lateDay = now.getHours() >= 17
 
-  if (strain != null && strain >= 14 && projectedNet > 1000) {
+  if (projectedNet != null && strain != null && strain >= 14 && projectedNet > 1000) {
     return { kind: 'under', msg: `High strain (${strain.toFixed(1)}) on a ${Math.round(projectedNet).toLocaleString()} kcal deficit — eat more to protect recovery.` }
   }
-  if (strain != null && strain < 8 && projectedNet < -200) {
+  if (projectedNet != null && strain != null && strain < 8 && projectedNet < -200) {
     return { kind: 'over', msg: `Low-strain day with a surplus building — ease off intake to stay on the cut.` }
   }
   if (lateDay && eaten > 600 && protein < proteinTarget * 0.5) {

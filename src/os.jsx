@@ -10,7 +10,12 @@ export function OsProvider({ children }) {
 
   const announce = useCallback((text, acc = 'var(--acc-food)', action = null, detail = null) => {
     clearTimeout(timerRef.current)
-    setToast({ text, acc, action, detail, key: Date.now() })
+    const receipt = action && { ...action, onClick: () => {
+      clearTimeout(timerRef.current)
+      setToast(null)
+      action.onClick()
+    } }
+    setToast({ text, acc, action:receipt, detail, key: Date.now() })
     timerRef.current = setTimeout(() => setToast(null), 3500)
   }, [])
 

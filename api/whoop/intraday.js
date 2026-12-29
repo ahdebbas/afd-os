@@ -5,9 +5,11 @@ import { handleNativeCors } from '../../lib/cors.js'
 
 export default async function handler(req, res) {
   if (handleNativeCors(req, res, 'GET')) return
+  res.setHeader('Cache-Control', 'private, no-store')
+  if (req.method !== 'GET') return res.status(405).end()
   try {
     const auth = req.headers.authorization || ''
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : req.query.t
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
     const uid = await userIdFromToken(token)
     if (!uid) return res.status(401).json({ error: 'Not authenticated' })
 
@@ -16,9 +18,9 @@ export default async function handler(req, res) {
 
     const cur = await fetchTodayCalories(access)
     if (cur.kcal != null) saveSample(uid, cur).catch(() => {}) // opportunistic sample
-    const cmp = await intradayComparison(uid)
-    res.status(200).json({ connected: true, kcal: cur.kcal, strain: cur.strain, ...cmp })
-  } catch (e) {
-    res.status(500).json({ error: e.message })
+    const cmp = await intradayComparison(uid, req.query?.tz)
+    res.status(200).json({ connected: true, ...cur, ...cmp })
+  } catch {
+    res.status(503).json({ error: 'WHOOP unavailable' })
   }
 }

@@ -1,3 +1,4 @@
+import { useSheetMotion } from './mobile/motion'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { dateKey, isDateKey } from './dates'
@@ -234,7 +235,8 @@ export function Label({ children, className = '' }) {
 export function Sheet({ open, onClose, title, children }) {
   const viewportRef = useRef(null)
   const panelRef = useRef(null)
-  const closeSheet = useEffectEvent(onClose)
+  const { dismiss, handle } = useSheetMotion(open, panelRef, onClose)
+  const closeSheet = useEffectEvent(dismiss)
 
   useEffect(() => {
     if (!open) return
@@ -295,14 +297,14 @@ export function Sheet({ open, onClose, title, children }) {
   return (
     <div ref={viewportRef} className="sheet-viewport fixed inset-x-0 top-0 z-[80]" role="dialog" aria-modal="true" aria-label={title}
       onTouchStart={event => event.stopPropagation()} onTouchMove={event => event.stopPropagation()} onTouchEnd={event => event.stopPropagation()}>
-      <button className="absolute inset-0 w-full backdrop cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
+      <button className="absolute inset-0 w-full backdrop cursor-default" onClick={dismiss} aria-label="Close" tabIndex={-1} />
       {/* centering transform lives in the sheet-in keyframes; Tailwind's translate utility would double-apply (v4 uses the `translate` property) */}
       <div className="sheet-frame absolute bottom-0 left-1/2 w-full max-w-md sheet-in">
         <div ref={panelRef} tabIndex={-1} className="sheet-panel panel rounded-t-3xl rounded-b-none border-b-0 px-5 pt-3 pb-8 overflow-y-auto outline-none">
-          <div className="w-10 h-1 rounded-full mx-auto mb-4" style={{ background: 'var(--track)' }} />
+          <div className="sheet-grip" aria-hidden="true" {...handle}><span/></div>
           <div className="flex items-center justify-between mb-4">
             <Label>{title}</Label>
-            <button onClick={onClose} aria-label="Close sheet" className="press w-8 h-8 rounded-lg chip flex items-center justify-center t3">
+            <button onClick={dismiss} aria-label="Close sheet" className="press w-8 h-8 rounded-lg chip flex items-center justify-center t3">
               <X size={14} strokeWidth={2.5} />
             </button>
           </div>

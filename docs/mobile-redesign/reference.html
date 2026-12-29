@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AFD OS · Approved mobile reference</title>
+<style>body{margin:0;background:light-dark(#eff2f7,#1c1e22)}button{cursor:pointer}</style></head><body>
+<div class="viz-dotted-background" id="afd-interaction-study">
+  <div class="af-phone" aria-label="AFD OS mobile concept">
+    <svg class="af-icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="af-brand" viewBox="0 0 24 24"><path d="M3 20v-7h6V9h5V5h7m-5 0h5v5"/></symbol>
+        <symbol id="af-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v9q0 2-2 2h-4v-8H9v8H5q-2 0-2-2Z"/></symbol>
+        <symbol id="af-fin" viewBox="0 0 24 24"><path d="M5 20v-7m7 7V8m7 12V3" stroke-width="2.6"/></symbol>
+        <symbol id="af-cash" viewBox="0 0 24 24"><path d="M19 8V4H6Q3 4 3 7v11q0 2 2 2h15V8H5q-2 0-2-2m18 6h-4a2 2 0 0 0 0 4h4Z"/></symbol>
+        <symbol id="af-food" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12 0V3q-5 2-5 11h5"/></symbol>
+        <symbol id="af-gym" viewBox="0 0 24 24"><path d="m4.2 12.1 7.7 7.7m-9.7-4.4 6.4 6.4M12.1 4.2l7.7 7.7m-4.4-9.7 6.4 6.4M8.1 15.9l7.8-7.8M4.5 19.5l.9-.9M18.6 5.4l.9-.9" stroke-width="2.1"/></symbol>
+        <symbol id="af-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+        <symbol id="af-left" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+        <symbol id="af-right" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></symbol>
+        <symbol id="af-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+        <symbol id="af-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7" stroke-width="2.6"/></symbol>
+        <symbol id="af-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+        <symbol id="af-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+        <symbol id="af-scale" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 8q5-3 10 0m-5 4 2-3"/></symbol>
+        <symbol id="af-back" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+      </defs>
+    </svg>
+    <section data-view="home" class="af-view af-current" aria-label="Home">
+      <div class="af-alpine">
+        <div class="af-flex af-word"><b><span class="af-brandbox"><svg><use href="#af-brand"/></svg></span>afd-os</b><span>Thu, Dec 17</span></div>
+        <div class="af-hero-copy">
+          <div class="af-kicker" id="af-place">Doha · Home gym</div>
+          <h2>Upper B</h2>
+          <button data-go="gym" class="af-resume"><span>Resume workout</span><svg><use href="#af-arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="af-today">
+        <div class="af-flex"><h2>Today</h2><span class="af-weekqty">2 of 4 workouts</span></div>
+        <div class="af-week">
+          <span class="af-done">M<b><svg><use href="#af-check"/></svg></b></span>
+          <span class="af-done">T<b><svg><use href="#af-check"/></svg></b></span>
+          <span>W<b>16</b></span><span aria-current="date">T<b>17</b></span><span>F<b>18</b></span><span>S<b>19</b></span><span>S<b>20</b></span>
+        </div>
+        <div class="af-stats">
+          <button data-go="food"><span class="af-mark af-orange"><svg><use href="#af-food"/></svg></span><span>Protein<strong>73 <small>/ 180 g</small></strong></span><span class="af-progress"><i style="width:40.56%"></i></span><svg><use href="#af-right"/></svg></button>
+          <button id="af-body"><span class="af-mark af-violet"><svg><use href="#af-scale"/></svg></span><span>Body weight<strong>81.5 <small>kg</small></strong></span>
+            <svg class="af-spark" viewBox="0 0 95 34"><defs><linearGradient id="af-wt" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="M1 5Q6 8 9 6T18 9T27 10T38 14T50 13T61 17T70 20T81 21T93 26V34H1Z" fill="url(#af-wt)" stroke="none"/><path d="M1 5Q6 8 9 6T18 9T27 10T38 14T50 13T61 17T70 20T81 21T93 26"/></svg>
+            <svg><use href="#af-right"/></svg></button>
+          <button data-go="fin"><span class="af-mark"><svg><use href="#af-fin"/></svg></span><span>Liquid capital<strong>$47,500</strong></span>
+            <svg class="af-spark" viewBox="0 0 95 34" style="color:var(--af-blue)"><path d="M1 26 9 23 14 25 23 19 30 22 35 16 42 17 48 11 54 15 61 12 67 16 74 8 81 11 93 3V34H1Z" fill="url(#af-sf)" stroke="none"/><path d="M1 26 9 23 14 25 23 19 30 22 35 16 42 17 48 11 54 15 61 12 67 16 74 8 81 11 93 3"/></svg>
+            <svg><use href="#af-right"/></svg></button>
+        </div>
+      </div>
+      <div class="af-shade" id="af-wshade"></div>
+      <div class="af-detail" id="af-wdetail" inert>
+        <div class="af-flex"><h2>Body weight</h2><button class="af-circle" aria-label="Close weight history"><svg><use href="#af-back"/></svg></button></div>
+        <div class="af-value">81.5 kg</div><span class="af-meta">Down 1.2 kg over 30 days</span>
+        <svg viewBox="0 0 300 102" class="af-weightchart"><path d="M2 7 18 18 30 11 48 23 56 19 75 28 97 32 107 24 119 28 132 43 148 38 158 41 175 50 193 45 212 53 227 64 239 67 254 62 269 74 284 71 298 81V100H2Z" fill="url(#af-wt)" stroke="none"/><path d="M2 7 18 18 30 11 48 23 56 19 75 28 97 32 107 24 119 28 132 43 148 38 158 41 175 50 193 45 212 53 227 64 239 67 254 62 269 74 284 71 298 81"/></svg>
+        <div class="af-flex af-meta"><span>Nov 18</span><span>Dec 17</span></div>
+      </div>
+    </section>
+    <section data-view="fin" class="af-view af-money" inert aria-label="Finance">
+      <h2>Portfolio</h2>
+      <div class="af-value tabnum">$29,000</div>
+      <div class="af-delta"></div>
+      <div class="af-chart"></div>
+      <div class="af-flex af-dates"></div>
+      <div class="af-periods" aria-label="Portfolio period"></div>
+      <h3>Holdings</h3>
+      <div class="af-line"><span class="af-ms"><b></b><b></b><b></b><b></b></span><span>Microsoft<small>MSFT · 41 shares</small></span><span>$16,400<small class="af-gain">+0.25%</small></span></div>
+      <div class="af-line"><img src="../../src/assets/invesco.png" alt=""/><span>Invesco QQQ<small>QQQ · 29 shares</small></span><span>$11,600<small class="af-gain">+0.18%</small></span></div>
+      <div class="af-line"><svg><use href="#af-cash"/></svg><span>Broker cash<small>USD</small></span><span>$1,000</span></div>
+    </section>
+    <section data-view="cash" class="af-view af-money" inert aria-label="Cash">
+      <h2>Available cash</h2>
+      <div class="af-value tabnum">$19,500</div>
+      <div class="af-delta"></div>
+      <div class="af-chart"></div>
+      <div class="af-flex af-dates"></div>
+      <div class="af-periods" aria-label="Cash forecast period"></div>
+      <h3>Coming up</h3>
+      <div class="af-line"><span class="af-cal">19</span><span>Rent<small>December</small></span><span>−$1,400</span></div>
+      <div class="af-line"><span class="af-cal">22</span><span>Utilities<small>December</small></span><span>−$250</span></div>
+      <div class="af-line"><span class="af-cal">28</span><span>Salary<small>December</small></span><span class="af-gain">+$4,500</span></div>
+    </section>
+    <section data-view="food" class="af-view af-money" aria-label="Food" inert>
+      <div class="af-flex"><h2>Food</h2><span class="af-meta">Thursday, Dec 17</span></div>
+      <div class="af-eaten"><span>Calories left</span><b>1,120</b><small>830 of 1,950 kcal</small></div>
+      <div class="af-macros">
+        <div>Protein<b>73 / 180 g</b><span><i style="width:40.56%"></i></span></div>
+        <div>Carbs<b>74 / 170 g</b><span><i style="width:43.53%;background:#20b184"></i></span></div>
+        <div>Fat<b>26 / 56 g</b><span><i style="width:46.43%;background:#ff9b3e"></i></span></div>
+      </div>
+      <h3>Today’s meals</h3>
+      <div class="af-line"><span class="af-mark af-orange"><svg><use href="#af-food"/></svg></span><span>Eggs &amp; toast<small>Breakfast</small></span><span>210 kcal</span></div>
+      <div class="af-line"><span class="af-mark"><svg><use href="#af-food"/></svg></span><span>Chicken &amp; rice<small>Lunch</small></span><span>620 kcal</span></div>
+    </section>
+    <section data-view="gym" class="af-view" aria-label="Active workout" inert>
+      <div class="af-lift">
+        <div class="af-flex af-lift-top">
+          <button class="af-circle" aria-label="Previous exercise" id="af-prev"><svg><use href="#af-left"/></svg></button>
+          <span>Upper B <b id="af-counter">3 / 8</b></span>
+          <button class="af-circle" aria-label="Next exercise" id="af-next"><svg><use href="#af-right"/></svg></button>
+        </div>
+        <div id="af-steps"></div>
+        <div class="af-exercise" aria-live="polite"><h2 id="af-exname">Incline Dumbbell Press</h2><div id="af-target"></div></div>
+        <div id="af-sets"></div>
+        <div class="af-inputs">
+          <div>
+            <label for="af-weight"><input type="text" inputmode="decimal" id="af-weight" value="40" aria-label="Weight in kilograms" maxlength="5" />kg</label>
+            <div class="af-knobs">
+              <button data-weight="-2.5" aria-label="Subtract 2.5 kg"><svg><use href="#af-minus"/></svg></button>
+              <button data-weight="2.5" aria-label="Add 2.5 kg"><svg><use href="#af-plus"/></svg></button>
+              <button data-weight="10" aria-label="Add 10 kg">+10</button>
+            </div>
+          </div>
+          <div>
+            <label for="af-reps"><input type="text" inputmode="numeric" id="af-reps" value="8" aria-label="Repetitions" maxlength="2"/>reps</label>
+            <div class="af-knobs">
+              <button data-reps="-1" aria-label="One fewer rep"><svg><use href="#af-minus"/></svg></button>
+              <button data-reps="1" aria-label="One more rep"><svg><use href="#af-plus"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <button class="af-log" id="af-log"></button>
+      </div>
+      <div class="af-shade" id="af-hshade"></div>
+      <div class="af-history" aria-label="Workout history">
+        <button id="af-peek" aria-controls="af-history-body" aria-expanded="false"><i></i><span>Weight history</span><svg><use href="#af-up"/></svg></button>
+        <div class="af-history-info"><span class="af-chart-label">Max kg per session</span><div class="af-meta" id="af-session"></div><div id="af-record" class="tabnum"></div></div>
+        <div id="af-bars" role="group" aria-label="Maximum weight per workout in kilograms"></div>
+        <div id="af-history-body" inert>
+          <div class="af-flex"><h3 id="af-session-date"></h3><span class="af-meta">Weight × reps</span></div>
+          <div id="af-past"></div>
+          <button id="af-use" class="af-log"></button>
+        </div>
+      </div>
+    </section>
+    <nav class="af-dock" aria-label="Main">
+      <button data-go="home" aria-current="page"><svg><use href="#af-home"/></svg>Home</button>
+      <button data-go="fin"><svg><use href="#af-fin"/></svg>Finance</button>
+      <button data-go="cash"><svg><use href="#af-cash"/></svg>Cash</button>
+      <button data-go="food"><svg><use href="#af-food"/></svg>Food</button>
+      <button data-go="gym"><svg><use href="#af-gym"/></svg>Fitness</button>
+    </nav>
+  </div>
+</div>
+<style>
+#afd-interaction-study {display:flex;justify-content:center;padding:14px 5px 18px;isolation:isolate}
+#afd-interaction-study .af-phone {
+  --af-page:light-dark(#fff,#10141c);--af-ink:light-dark(#10151e,#f6f8ff);--af-soft:light-dark(#f0f3f8,#222834);--af-muted:light-dark(#667186,#a8b3c7);--af-line:light-dark(#e8ebf1,#2b3243);
+  --af-blue:light-dark(#0956f6,#75abff);--af-green:light-dark(#00845c,#55e5ad);--af-bluebtn:#0b59f8;--af-purple:light-dark(#7456de,#b7a5ff);
+  --af-speed:190ms;--af-ease:cubic-bezier(.16,.8,.23,1);--af-side:clamp(17px,5.8cqi,24px);
+  position:relative;isolation:isolate;container-type:inline-size;overflow:clip;width:min(100%,378px);height:686px;box-shadow:0 8px 26px #0919381c,0 0 0 1px #8893a638;border-radius:35px;
+  font: 15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.015em;background:var(--af-page);color:var(--af-ink);text-align:left;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none
+}
+.af-phone *{box-sizing:border-box}
+.af-phone .af-icons{width:0;height:0;position:absolute;overflow:hidden}
+.af-phone svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.af-phone button,.af-phone input{appearance:none;border:0;margin:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;background:none;box-shadow:none}
+.af-phone button{display:flex;align-items:center;justify-content:center;transition:background-color .16s,color .16s,opacity .13s;touch-action:manipulation}
+.af-phone button:enabled:active{opacity:.68}
+.af-phone button:disabled{opacity:.35}
+.af-phone h2,.af-phone h3{margin:0;color:inherit;font:inherit;font-weight:725;line-height:1.16;letter-spacing:-.045em}
+.af-phone h2{font-size:27px}
+.af-phone h3{font-size:21px}
+.af-phone .tabnum{font-variant-numeric:tabular-nums}
+.af-phone .af-flex{display:flex;align-items:center;justify-content:space-between}
+.af-phone .af-view{position:absolute;inset:0 0 70px;background:var(--af-page);visibility:hidden;overflow:clip;opacity:0;transition:opacity calc(var(--af-speed) * .38) ease-out,visibility 0s linear calc(var(--af-speed) * .38)}
+.af-phone .af-view.af-current{opacity:1;visibility:visible;z-index:1;transition:opacity calc(var(--af-speed) * .68) ease-out calc(var(--af-speed) * .32)}
+.af-phone.af-restoring .af-view{transition:none}
+.af-phone.af-training{background:#071123}
+.af-phone #af-sets button.af-logged[aria-pressed=true]{background:#113939;color:#6aefbd;box-shadow:inset 0 0 0 1px #2ac99477}
+.af-phone .af-alpine{height:300px;position:relative;isolation:isolate;color:white;background:#081d55 url('../../src/assets/summit.webp') 86% 50% / cover no-repeat}
+.af-phone .af-alpine:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#01133477,transparent 28%,#000b2530 55%,#000b24bf),linear-gradient(90deg,#00123a99,transparent 75%)}
+.af-phone .af-word{padding:23px var(--af-side) 0;font-size:13px;font-weight:540;letter-spacing:-.01em}
+.af-phone .af-word b{display:flex;gap:8px;align-items:center;font-size:19px;font-weight:690;letter-spacing:-.055em}
+.af-phone .af-brandbox{display:grid;place-items:center;background:var(--af-bluebtn);width:29px;height:29px;border-radius:9px;box-shadow:0 2px 6px #00142f29}
+.af-phone .af-brandbox svg{width:19px;height:19px;stroke-width:2.1}
+.af-phone .af-hero-copy{position:absolute;bottom:52px;left:var(--af-side)}
+.af-phone .af-kicker{font-size:14px;font-weight:520;color:#f2f6ff;text-shadow:0 1px 4px #021537}
+.af-phone .af-hero-copy h2{font-weight:720;font-size:42px;letter-spacing:-.056em;margin:3px 0 19px}
+.af-phone .af-resume{font-size:14px;font-weight:650;gap:13px;color:#091837;padding:0 16px;height:44px;border-radius:23px;background:white;box-shadow:0 4px 9px #05112e18}
+.af-phone .af-resume svg{width:18px;stroke-width:2.2}
+.af-phone .af-today{position:absolute;inset:274px 0 0;padding:21px var(--af-side) 0;border-radius:27px 27px 0 0;background:var(--af-page)}
+.af-phone .af-today h2{font-size:25px}
+.af-phone .af-weekqty,.af-phone .af-meta{color:var(--af-muted);font-size:13px;font-weight:500}
+.af-phone .af-week{display:flex;justify-content:space-between;align-items:center;margin:17px 0 11px}
+.af-phone .af-week span{display:grid;justify-items:center;gap:6px;font-size:11px;color:var(--af-muted);font-weight:500}
+.af-phone .af-week b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:590;font-size:13px;background:var(--af-soft);color:var(--af-muted)}
+.af-phone .af-week [aria-current] b{color:var(--af-blue);background:color-mix(in srgb,var(--af-blue) 7%,var(--af-page));outline:1.65px solid currentColor;outline-offset:-1.65px}
+.af-phone .af-week .af-done b{background:#079867;color:#fff}
+.af-phone .af-week .af-done svg{width:18px;height:18px}
+.af-phone .af-stats button{display:grid;grid-template-columns:38px 1fr min(26cqi,96px) 13px;gap:12px;text-align:left;width:100%;height:69px;color:var(--af-muted);font-size:13px;font-weight:500}
+.af-phone .af-stats button+button,.af-phone .af-line+.af-line{border-top:1px solid var(--af-line)}
+.af-phone .af-stats strong{display:block;color:var(--af-ink);font-size:20px;font-weight:690;letter-spacing:-.035em;margin-top:1px}
+.af-phone .af-stats small{font-size:14px;font-weight:510;letter-spacing:-.01em;color:var(--af-muted)}
+.af-phone .af-stats button>svg:last-child{width:15px;height:16px;opacity:.75}
+.af-phone .af-mark,.af-phone .af-cal{display:grid;place-items:center;color:var(--af-blue);background:color-mix(in srgb,currentColor 10%,var(--af-page));width:38px;height:38px;border-radius:13px}
+.af-phone .af-orange{color:light-dark(#d96812,#ffb974)}
+.af-phone .af-violet,.af-phone .af-spark,.af-phone .af-weightchart{color:var(--af-purple)}
+.af-phone .af-spark{width:100%;height:auto;stroke-width:2.1}
+.af-phone .af-progress,.af-phone .af-macros span{background:var(--af-soft);height:7px;border-radius:5px;display:block;overflow:hidden}
+.af-phone .af-progress i,.af-phone .af-macros i{display:block;height:100%;background:#ff9639;border-radius:5px}
+.af-phone .af-dock{display:grid;grid-template-columns:repeat(5,1fr);position:absolute;z-index:3;inset:auto 0 0;height:70px;border-top:1px solid var(--af-line);padding:3px 7px 7px;background:var(--af-page);color:var(--af-muted);transition:background .22s,border-color .22s,color .16s}
+.af-phone .af-dock button{font-size:11px;line-height:1.1;font-weight:540;flex-direction:column;gap:5px}
+.af-phone .af-dock button[aria-current]{color:var(--af-blue);font-weight:700}
+.af-phone .af-dock button[aria-current] svg{stroke-width:2.4}
+.af-phone .af-dock button svg{width:22px;height:22px}
+.af-phone .af-money{padding:25px var(--af-side) 0}
+.af-phone .af-money h2{font-size:26px}
+.af-phone .af-value{font-size:43px;line-height:1.13;font-weight:730;letter-spacing:-.055em;margin:17px 0 6px}
+.af-phone .af-delta{height:20px;display:flex;align-items:center;gap:7px;color:var(--af-muted);font-size:14px;font-weight:510}
+.af-phone .af-delta b,.af-phone .af-gain{color:var(--af-green);font-weight:620}
+.af-phone .af-chart{height:146px;margin:12px -3px 0;position:relative;touch-action:pan-y}
+.af-phone .af-chart svg{width:100%;height:100%;color:var(--af-blue);overflow:visible}
+.af-phone .af-chart input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.af-phone .af-chart:has(:focus-visible){border-radius:9px;outline:2px solid var(--af-blue);outline-offset:3px}
+.af-phone .af-dates{font-size:12px;color:var(--af-muted);margin:4px 0 12px}
+.af-phone .af-periods{display:flex;align-items:center;gap:5px;margin-bottom:17px}
+.af-phone .af-periods button{height:40px;font-size:13px;color:var(--af-muted);font-weight:600;flex:1;border-radius:22px}
+.af-phone .af-periods button[aria-pressed=true]{color:var(--af-blue);background:color-mix(in srgb,currentColor 10%,var(--af-page));font-weight:700}
+.af-phone .af-money h3{margin-bottom:8px}
+.af-phone .af-line{display:grid;align-items:center;grid-template-columns:38px 1fr auto;gap:11px;height:57px;font-size:15px;letter-spacing:-.025em;font-weight:605}
+.af-phone .af-line span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.af-phone .af-line small{font-size:12px;font-weight:470;display:block;margin-top:3px;color:var(--af-muted);letter-spacing:0}
+.af-phone .af-line small.af-gain{color:var(--af-green);font-weight:540}
+.af-phone .af-ms{display:grid;grid-template-columns:1fr 1fr;gap:1.5px;margin:auto;width:25px;height:25px}
+.af-phone .af-ms b:nth-child(1){background:#f25022}
+.af-phone .af-ms b:nth-child(2){background:#7fba00}
+.af-phone .af-ms b:nth-child(3){background:#00a4ef}
+.af-phone .af-ms b:nth-child(4){background:#ffb900}
+.af-phone .af-line img,.af-phone .af-line>svg{width:32px;height:32px;object-fit:contain;margin:auto;border-radius:7px}
+.af-phone .af-line>svg{color:var(--af-muted);width:24px;height:24px}
+.af-phone .af-shade{position:absolute;inset:0;background:#040c208c;opacity:0;pointer-events:none;transition:opacity .3s}
+.af-phone .af-detail{position:absolute;inset:auto 0 0;border-radius:28px 28px 0 0;padding:24px var(--af-side) 34px;background:var(--af-page);transform:translateY(100%);transition:transform .34s var(--af-ease)}
+.af-phone .af-visible .af-detail{transform:translateY(0)}
+.af-phone .af-visible .af-shade{opacity:1;pointer-events:auto}
+.af-phone .af-detail .af-weightchart{margin:22px 0 4px;width:100%;height:auto}
+.af-phone .af-eaten{width:206px;height:206px;display:flex;position:relative;flex-direction:column;justify-content:center;align-items:center;margin:25px auto;gap:2px;background:conic-gradient(var(--af-blue) 42.56%,var(--af-soft) 0);border-radius:50%}
+.af-phone .af-eaten:before{content:'';position:absolute;inset:11px;border-radius:50%;background:var(--af-page)}
+.af-phone .af-eaten>*{position:relative}
+.af-phone .af-eaten b{font-size:42px;line-height:1.2;letter-spacing:-.05em}
+.af-phone .af-eaten small,.af-phone .af-eaten span{font-size:13px;color:var(--af-muted)}
+.af-phone .af-macros{display:grid;gap:13px;margin:0 0 27px}
+.af-phone .af-macros div{display:grid;grid-template-columns:1fr auto;gap:5px;font-size:13px;color:var(--af-muted)}
+.af-phone .af-macros span{grid-column:1/-1;height:5px}
+.af-phone .af-macros b{color:var(--af-ink);font-weight:580}
+.af-phone .af-macros i{background:var(--af-blue)}
+.af-phone [data-view=gym],.af-phone.af-training .af-dock{--af-page:#071123;--af-ink:#f7faff;--af-muted:#acbdd7;--af-soft:#182740;--af-line:#21314b;--af-blue:#74afff;--af-green:#50e5ab;color:var(--af-ink);color-scheme:dark}
+.af-phone [data-view=gym]{background:linear-gradient(150deg,#122345 -20%,#071123 50%)}
+.af-phone.af-training .af-dock{background:#111e34;color:#a5b5cf}
+.af-phone .af-lift{padding:17px var(--af-side) 0}
+.af-phone .af-circle{width:42px;height:42px;background:var(--af-soft);border-radius:50%}
+.af-phone .af-circle svg{width:18px;height:18px}
+.af-phone .af-lift-top span{font-size:17px;font-weight:640;display:flex;gap:9px;align-items:center;letter-spacing:-.025em}
+.af-phone .af-lift-top b{font-size:14px;font-weight:500;color:var(--af-muted);font-variant-numeric:tabular-nums}
+.af-phone #af-steps{display:flex;gap:5px;margin:16px 0 25px}
+.af-phone #af-steps i{height:5px;background:#243553;flex:1;border-radius:4px}
+.af-phone #af-steps .af-complete{background:var(--af-green)}
+.af-phone #af-steps .af-now{background:#418dff}
+.af-phone #af-steps .af-complete.af-now{background:#8bfcd4;box-shadow:0 0 0 1.5px #071123,0 0 0 2.4px #50e5ab}
+.af-phone .af-exercise{height:73px}
+.af-phone .af-exercise h2{font-size:clamp(21px,6.75cqi,26px);font-weight:670;letter-spacing:-.044em}
+.af-phone #af-target{font-size:14px;color:var(--af-muted);margin-top:7px}
+.af-phone #af-sets{display:flex;gap:7px;height:55px}
+.af-phone #af-sets button{flex:1;flex-direction:column;gap:3px;background:#ffffff08;color:var(--af-muted);font-size:12px;font-weight:520;border-radius:14px;line-height:1.1}
+.af-phone #af-sets b{display:flex;align-items:center;gap:3px;font-size:14px;font-weight:630}
+.af-phone #af-sets svg{width:15px;height:15px}
+.af-phone #af-sets button[aria-pressed=true]{color:#e8f3ff;background:#123367;box-shadow:inset 0 0 0 1.3px #3886fa}
+.af-phone #af-sets .af-logged{color:var(--af-green);background:#25c89412}
+.af-phone #af-sets .af-logged b{color:var(--af-green)}
+.af-phone .af-inputs{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin:23px 0}
+.af-phone .af-inputs label{display:flex;align-items:baseline;justify-content:center;gap:5px;margin-bottom:10px;font-size:16px;color:var(--af-muted);font-weight:550}
+.af-phone .af-inputs input{width:1.1em;color:var(--af-ink);line-height:1.1;font-size:40px;font-weight:670;letter-spacing:-.045em;border-radius:6px;text-align:center;user-select:text;-webkit-user-select:text}
+.af-phone .af-knobs{display:flex;overflow:hidden;border-radius:15px;background:var(--af-soft)}
+.af-phone .af-knobs button{flex:1;height:46px;font-size:16px;font-weight:590}
+.af-phone .af-knobs button+button{border-left:1px solid #34435a}
+.af-phone .af-knobs svg{width:19px;height:19px}
+.af-phone .af-knobs button[data-weight="10"]{color:#8ec1ff}
+.af-phone .af-log{width:100%;height:54px;border-radius:17px;background:var(--af-bluebtn);font-size:17px;font-weight:625;letter-spacing:-.025em;gap:7px;color:#fff}
+.af-phone .af-log svg{width:19px;height:19px}
+.af-phone .af-history{position:absolute;inset:auto 0 0;height:514px;border-radius:27px 27px 0 0;background:#111e34;box-shadow:0 -1px 0 #ffffff11,0 -7px 28px #020b1912;transform:translateY(371px);touch-action:none;--af-open:0}
+.af-phone #af-peek{height:62px;width:100%;justify-content:space-between;font-size:18px;font-weight:640;letter-spacing:-.035em;padding:14px var(--af-side) 0;touch-action:none}
+.af-phone #af-peek i{position:absolute;top:10px;left:calc(50% - 18px);width:36px;height:4px;border-radius:4px;background:#52617b}
+.af-phone #af-peek svg{width:18px;color:var(--af-muted);transform:rotate(calc(180deg * var(--af-open)))}
+.af-phone .af-history-info{padding:4px var(--af-side) 0}
+.af-phone .af-chart-label{position:absolute;right:var(--af-side);top:93px;color:var(--af-muted);font-size:12px;opacity:clamp(0,calc(4 * var(--af-open) - 3),1)}
+.af-phone #af-record{font-size:22px;font-weight:640;letter-spacing:-.04em;margin-top:3px}
+.af-phone #af-bars{display:flex;position:absolute;right:var(--af-side);top:calc(58px + 69px * var(--af-open));left:calc(52% - (52% - var(--af-side)) * var(--af-open));height:calc(55px + 89px * var(--af-open));align-items:end;gap:0}
+.af-phone #af-bars button{height:100%;flex:1;min-width:0;align-items:center;justify-content:end;flex-direction:column;gap:calc(6px * var(--af-open));position:relative;color:var(--af-muted);font-size:11px;font-weight:500}
+.af-phone #af-bars button i{flex-shrink:0;height:calc((100% - 45px * var(--af-open)) * var(--share));width:68%;border-radius:5px 5px 3px 3px;background:linear-gradient(#5399ff,#1e5bc3);transition:height .22s var(--af-ease)}
+.af-phone #af-bars button[aria-pressed=true] i{background:linear-gradient(#a0e6ff,#409eff)}
+.af-phone #af-bars button[aria-pressed=true]{color:#fff}
+.af-phone #af-bars button span,.af-phone #af-bars button b{font-variant-numeric:tabular-nums;font-weight:530;opacity:clamp(0,calc(2.4 * var(--af-open) - 1.4),1);line-height:calc(15px * var(--af-open));height:calc(15px * var(--af-open));white-space:nowrap}
+.af-phone #af-bars button b{font-size:13px;font-weight:630}
+.af-phone #af-history-body{position:absolute;inset:296px var(--af-side) 0;opacity:clamp(0,calc(2 * var(--af-open) - 1),1)}
+.af-phone #af-history-body h3{font-size:17px;letter-spacing:-.025em}
+.af-phone #af-past{margin:13px 0 20px;border-top:1px solid #2d3a50;display:grid;grid-template-columns:repeat(2,1fr);gap:12px 16px;padding-top:15px;height:88px}
+.af-phone #af-past div{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:13px;font-weight:480;color:var(--af-muted)}
+.af-phone #af-past div b{color:var(--af-ink);font-size:14px;font-weight:620}
+.af-phone #af-use{background:#eaf4ff;color:#0b1c34}
+.af-phone .af-history.af-dragging #af-bars i,.af-phone .af-history.af-dragging~*{transition:none}
+@container (max-width:342px){
+  .af-phone .af-stats button{gap:8px;grid-template-columns:38px 1fr 23cqi 13px}
+  .af-phone .af-inputs{gap:10px}.af-phone .af-inputs input{font-size:35px}.af-phone .af-exercise h2{font-size:6.6cqi}
+  .af-phone .af-line{font-size:14px;gap:8px}.af-phone #af-bars button{font-size:10px}
+  .af-phone .af-macros div,.af-phone .af-delta{font-size:12px}
+  .af-phone .af-history-info .af-meta{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#afd-interaction-study .af-phone *{transition:none!important;animation:none!important}}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('afd-interaction-study');
+const $=q=>root.querySelector(q),all=q=>Array.from(root.querySelectorAll(q));
+const ph=$('.af-phone'),hero=$('[data-view=home]'),drawer=$('.af-history'),toggle=$('#af-peek');
+const icon=s=>'<svg aria-hidden="true"><use href="#af-'+s+'"/></svg>';
+const screens=all('.af-view'), tabs=all('.af-dock button');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const settings={switchTime:155,sheetSpeed:340,accent:'#0b59f8'};
+function styling(){
+  ph.style.setProperty('--af-speed',settings.switchTime+'ms');
+  ph.style.setProperty('--af-bluebtn',settings.accent);
+}
+const round=(n,places=1)=>+n.toFixed(places);
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const index=(n,last,fallback=0)=>Number.isInteger(n)&&n>=0&&n<=last?n:fallback;
+const names=['Chest Press','Lat Pulldown','Incline Dumbbell Press','Seated Cable Row','Lateral Raise','Face Pull','Hammer Curl','Triceps Pushdown'];
+const muscles=['Chest','Back','Upper chest','Back','Shoulders','Rear delts','Biceps','Triceps'];
+const counts=[3,4,3,4,3,2,3,3];
+const trends=[[45,50,50,55,60,60],[40,45,45,50,55,55],[20,22.5,25,25,30,35],[30,32.5,35,40,40,45],[5,5,6,7,7,8],[10,10,12.5,15,15,17.5],[8,10,10,12,14,14],[10,12.5,15,15,17.5,20]];
+const dates=['Nov 5','Nov 12','Nov 19','Nov 26','Dec 3','Dec 10'];
+const rCounts=[12,10,10,12,10,9];
+let active='home',exercise=2,pick=5,open=false,phase=0,raf=0,drag=null,ignoreTap=false;
+const exerciseState=counts.map((count,i)=>({
+ set:i===2?2:0, kg:i===2?40:trends[i][5], reps:i===2?8:10,
+ entries:Array.from({length:count},(_,n)=>i<2?[trends[i][5],10]:i===2&&n<2?[40,10-n]:null)
+}));
+const current=()=>exerciseState[exercise];
+let statePeriods={fin:1,cash:2};
+function save(){
+ window.openai?.setWidgetState?.({modelContent:{screen:active,exercise:names[exercise],history:open},privateContent:{active,exercise,pick,open,periods:statePeriods,sets:exerciseState}})?.catch(()=>{});
+}
+function bodyDetail(vis){
+ hero.classList.toggle('af-visible',vis);
+ $('#af-wdetail').inert=!vis;
+ $('.af-today').inert=vis;
+ $('.af-alpine').inert=vis;
+}
+$('#af-body').onclick=()=>bodyDetail(true);
+$('#af-wdetail button').onclick=$('#af-wshade').onclick=()=>bodyDetail(false);
+function go(next,persist=true){
+ active=next;
+ bodyDetail(false);
+ if(open||phase)settle(false,false,false);
+ ph.classList.toggle('af-training',next==='gym');
+ for(const el of screens){
+   const shown=el.dataset.view===next;
+   el.inert=!shown;el.classList.toggle('af-current',shown);
+ }
+ for(const b of tabs){
+   if(b.dataset.go===next)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+ }
+ if(persist)save();
+}
+for(const b of all('[data-go]'))b.onclick=()=>go(b.dataset.go);
+function resetForms(){
+ const e=current();
+ for(const [key,id] of [['kg','#af-weight'],['reps','#af-reps']]){
+   const input=$(id);
+   if(input.value!==String(e[key]))input.value=String(e[key]);
+   input.style.width=(input.value.length*.56+(input.value.includes('.')?-.17:.08))+'em';
+ }
+}
+function paintSets(){
+ const e=current();
+ $('#af-steps').innerHTML=exerciseState.map((z,i)=>'<i class="'+(z.entries.every(Boolean)?'af-complete ':'')+(i===exercise?'af-now':'')+'"></i>').join('');
+ $('#af-steps').setAttribute('aria-label',exerciseState.filter(z=>z.entries.every(Boolean)).length+' exercises completed out of 8');
+ const holder=$('#af-sets');
+ if(holder.children.length!==e.entries.length)holder.innerHTML=e.entries.map((_,n)=>'<button data-n="'+n+'"></button>').join('');
+ Array.from(holder.children).forEach((b,n)=>{
+   const a=e.entries[n];b.setAttribute('aria-pressed',e.set===n);b.classList.toggle('af-logged',!!a);
+   b.innerHTML='<b>'+(a?icon('check'):'')+'Set '+(n+1)+'</b>'+(a?a[0]+' × '+a[1]:n===e.set?'Current':'—');
+   b.setAttribute('aria-label','Set '+(n+1)+(a?', '+a[0]+' kg, '+a[1]+' reps, complete':''));
+   b.onclick=()=>{e.set=n;if(a)[e.kg,e.reps]=a;paintSets();save()};
+ });
+ resetForms();updateLog();
+}
+function updateLog(){
+ const e=current(),entry=e.entries[e.set];
+ const same=entry&&entry[0]===e.kg&&entry[1]===e.reps;
+ const label=same?(e.entries.every(Boolean)?(exercise===7?'Back to Home':'Next exercise'):'Next unlogged set'):(entry?'Update set '+(e.set+1):'Log set '+(e.set+1)+' of '+e.entries.length);
+ $('#af-log').innerHTML=same?label+icon('arrow'):icon('check')+label;
+}
+function changeExercise(n){
+ exercise=n;pick=5;
+ $('#af-exname').textContent=names[n];
+ $('#af-counter').textContent=(n+1)+' / 8';
+ $('#af-target').textContent=muscles[n]+' · '+(n===4||n===5?'12–15':'8–12')+' reps'+(n===2?' · per hand':'');
+ $('#af-prev').disabled=n===0;$('#af-next').disabled=n===7;
+ paintSets();paintHistory();
+}
+$('#af-prev').onclick=()=>{changeExercise(exercise-1);save()};
+$('#af-next').onclick=()=>{changeExercise(exercise+1);save()};
+$('#af-log').onclick=()=>{
+ const e=current(),a=e.entries[e.set];
+ if(a&&a[0]===e.kg&&a[1]===e.reps&&e.entries.every(Boolean)){
+   if(exercise<7)changeExercise(exercise+1);else go('home');
+ }else{
+   e.entries[e.set]=[e.kg,e.reps];
+   const next=e.entries.findIndex(z=>!z);if(next>=0)e.set=next;
+   paintSets();
+ }
+ save();
+};
+for(const b of all('[data-weight],[data-reps]'))b.onclick=()=>{
+ const e=current();
+ if(b.hasAttribute('data-weight'))e.kg=clamp(round(e.kg+Number(b.dataset.weight)),0,500);
+ else e.reps=clamp(e.reps+Number(b.dataset.reps),1,99);
+ resetForms();updateLog();save();
+};
+for(const [input,key] of [[$('#af-weight'),'kg'],[$('#af-reps'),'reps']]){
+ input.onfocus=()=>input.select();
+ input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+ input.oninput=()=>{input.style.width=(Math.max(1,input.value.length)*.56+.08)+'em'};
+ input.onchange=input.onblur=()=>{
+   const n=Number(input.value.replace(',','.'));
+   if(Number.isFinite(n)&&input.value.trim()!=='')current()[key]=key==='kg'?clamp(round(n),0,500):clamp(Math.round(n),1,99);
+   resetForms();updateLog();save();
+ };
+}
+function paintHistory(){
+ const bars=$('#af-bars'),v=trends[exercise],max=Math.max(...v);
+ if(!bars.children.length)bars.innerHTML=dates.map((date,i)=>'<button data-date="'+i+'"><b></b><i></i><span>'+date+'</span></button>').join('');
+ Array.from(bars.children).forEach((b,i)=>{
+   b.style.setProperty('--share',v[i]/max);
+   b.firstElementChild.textContent=v[i];
+   b.setAttribute('aria-label',dates[i]+', '+v[i]+' kilograms');
+   b.setAttribute('aria-pressed',i===pick);
+   b.onclick=()=>{if(ignoreTap)return;if(!open){settle(true);return}pick=i;paintHistory();save()};
+ });
+ $('#af-session').textContent=pick===5?'Last session':dates[pick]+' · Top set';
+ $('#af-record').textContent=v[pick]+' kg × '+rCounts[pick];
+ $('#af-session-date').textContent=dates[pick];
+ $('#af-past').innerHTML=Array.from({length:counts[exercise]},(_,j)=>'<div>Set '+(j+1)+'<b>'+v[pick]+' × '+Math.max(6,rCounts[pick]-j)+'</b></div>').join('');
+ $('#af-use').textContent='Use '+v[pick]+' kg × '+rCounts[pick]+' reps';
+}
+$('#af-use').onclick=()=>{
+ const e=current();
+ e.kg=trends[exercise][pick];e.reps=rCounts[pick];resetForms();updateLog();
+ if($('#af-use').matches(':focus-visible'))toggle.focus({preventScroll:true});
+ settle(false);
+};
+function paintSheet(p){
+ phase=clamp(p,0,1);
+ drawer.style.transform='translate3d(0,'+((1-phase)*371)+'px,0)';
+ drawer.style.setProperty('--af-open',phase);
+ $('#af-hshade').style.opacity=phase;
+}
+function settle(visible,animate=true,persist=true){
+ cancelAnimationFrame(raf);open=visible;
+ toggle.setAttribute('aria-expanded',visible);
+ $('#af-hshade').style.pointerEvents=visible?'auto':'none';
+ $('#af-history-body').inert=!visible;$('#af-bars').inert=!visible;$('.af-lift').inert=visible;
+ const from=phase,to=visible?1:0,start=performance.now();
+ const duration=settings.sheetSpeed*(visible?1:.82)*Math.max(.38,Math.abs(to-from));
+ function step(time){
+    const f=clamp((time-start)/duration,0,1);
+    paintSheet(from+(to-from)*(1-Math.pow(1-f,3.65)));
+    if(f<1)raf=requestAnimationFrame(step);
+ }
+ if(animate&&!reduced.matches&&from!==to)raf=requestAnimationFrame(step);
+ else paintSheet(to);
+ if(persist)save();
+}
+$('#af-hshade').style.transition='none';
+$('#af-hshade').onclick=()=>settle(false);
+drawer.classList.add('af-dragging');
+drawer.addEventListener('pointerdown',ev=>{
+ if(ev.button!==0||ev.target.closest('#af-history-body')||(open&&ev.target.closest('#af-bars')))return;
+ const handle=ev.target.closest('#af-peek')||drawer;
+ handle.setPointerCapture(ev.pointerId);
+ drag={handle,id:ev.pointerId,y:ev.clientY,p:phase,last:ev.clientY,t:ev.timeStamp,velocity:0,moved:false};
+});
+drawer.addEventListener('pointermove',ev=>{
+ if(!drag||ev.pointerId!==drag.id)return;
+ const d=drag.y-ev.clientY;
+ if(!drag.moved&&Math.abs(d)<4)return;
+ if(!drag.moved){cancelAnimationFrame(raf);drag.moved=true}
+ const dt=ev.timeStamp-drag.t;
+ if(dt>0)drag.velocity=(drag.last-ev.clientY)/dt;
+ drag.t=ev.timeStamp;drag.last=ev.clientY;
+ paintSheet(drag.p+d/371);
+});
+function release(ev){
+ if(!drag||drag.id!==ev.pointerId)return;
+ if(drag.moved){
+   if(drag.handle.hasPointerCapture(drag.id))drag.handle.releasePointerCapture(drag.id);
+   const v=ev.timeStamp-drag.t<85?drag.velocity:0;
+   ignoreTap=true;setTimeout(()=>ignoreTap=false,140);
+   settle(ev.type==='pointercancel'?open:(Math.abs(v)>.46?v>0:phase>(open ? .69 : .31)));
+ }
+ drag=null;
+}
+drawer.addEventListener('pointerup',release);
+drawer.addEventListener('pointercancel',release);
+drawer.addEventListener('click',e=>{
+ if(ignoreTap||e.target.closest('#af-history-body')||e.target.closest('#af-bars button'))return;
+ if(!open||e.target.closest('#af-peek'))settle(!open);
+});
+root.addEventListener('keydown',ev=>{if(ev.key==='Escape'){if(open)settle(false);bodyDetail(false)}});
+const ranges=['7D','30D','90D','1Y'];
+const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const money=n=>'$'+number.format(n);
+const daily=[28935,28964,28987,29005,29001,28987,29000];
+const monthly=[27654,27745,27710,27840,27814,27960,28002,27921,28050,28013,27974,28095,28120,28382,28342,28411,28348,28399,28549,28521,28561,28478,28519,28622,28686,28652,28768,28829,28806,29000];
+const paths=[daily,monthly,[25530,25830,25713,25940,25510,25777,26120,26000,26290,26749,26600,27218,26807,26950,26824,27242,27478,27430,27212,27598,27654,27710,28002,28120,28382,28411,28399,28561,28686,28806,29000],[19450,20995,20825,22000,23429,22801,22988,22593,21937,21745,21996,22545,22444,23134,24002,24535,24382,24270,25112,25210,24864,25104,25891,26201,26338,26202,26672,26694,27654,28120,29000]];
+function moneyView(kind,i){
+ const cash=kind==='cash',view=$('[data-view='+kind+']'),q=s=>view.querySelector(s);
+ const dist=[6,29,89,364][i];
+ const a=cash?Array.from({length:dist+1},(_,j)=>19500+Math.floor(j/30)*1900-(j%30>=2?1400:0)-(j%30>=5?250:0)+(j%30>=11?4500:0)-(j%30>=20?950:0)):paths[i];
+ const date=j=>new Date(2026,11,17+(cash?j:Math.round(dist*(j/(a.length-1)-1)))).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+ const lo=Math.min(...a),hi=Math.max(...a),x=j=>5+320*j/(a.length-1),y=j=>141-123*(a[j]-lo)/Math.max(1,hi-lo);
+ const line=a.map((v,j)=>(j===0?'M':cash?'H':'L')+round(x(j))+(cash&&j?'V':' ')+round(y(j))).join(' ');
+ const gradient=cash?'af-sc':'af-sf';
+ q('.af-chart').innerHTML='<svg aria-hidden="true" viewBox="0 0 330 163" preserveAspectRatio="none"><defs><linearGradient id="'+gradient+'" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#277bff" stop-opacity=".27"/><stop offset="1" stop-color="#277bff" stop-opacity=".01"/></linearGradient></defs><path d="M5 32H325M5 82H325M5 132H325" stroke="var(--af-line)" stroke-dasharray="3 5" stroke-width=".9"/><path d="'+line+' V163H5Z" fill="url(#'+gradient+')" stroke="none"/><path d="'+line+'" stroke-width="2.9" vector-effect="non-scaling-stroke"/><path class="af-cross" stroke-width="1" stroke-dasharray="3 4"/><circle class="af-point" r="5.2" fill="currentColor" stroke="var(--af-page)" stroke-width="2.5"/></svg><input type="range" min="0" max="'+(a.length-1)+'" aria-label="'+(cash?'Projected balance':'Portfolio history')+'"/>';
+ const range=q('input'),point=q('.af-point'),cross=q('.af-cross');
+ function inspect(j,show=true){
+   point.setAttribute('cx',x(j));point.setAttribute('cy',y(j));
+   cross.setAttribute('d',show?'M'+x(j)+' 0V157':'');
+   range.value=j;range.setAttribute('aria-valuetext',date(j)+', '+money(a[j]));
+   q('.af-value').textContent=money(a[j]);
+   const gains=[65,346,1470,6550][i],added=[0,1000,2000,3000][i];
+   q('.af-delta').innerHTML=show?date(j)+(cash?' · Forecast':' · Portfolio value'):
+     cash?'Lowest forecast balance '+money(lo):'<b>+'+money(gains)+' gain</b> · '+(added?money(added)+' added':'No deposits');
+ }
+ range.oninput=()=>inspect(Number(range.value));
+ range.onpointerdown=ev=>{const r=range.getBoundingClientRect();inspect(clamp(Math.round((ev.clientX-r.left)/r.width*(a.length-1)),0,a.length-1))};
+ range.onblur=range.onpointerup=range.onpointercancel=()=>inspect(cash?0:a.length-1,false);
+ inspect(cash?0:a.length-1,false);
+ q('.af-dates').innerHTML=[0,Math.floor((a.length-1)/2),a.length-1].map(j=>'<span>'+date(j)+'</span>').join('');
+ const per=q('.af-periods');
+ if(!per.children.length)per.innerHTML=ranges.map(r=>'<button>'+r+'</button>').join('');
+ Array.from(per.children).forEach((b,j)=>{
+   b.setAttribute('aria-pressed',j===i);
+   b.onclick=()=>{statePeriods[kind]=j;moneyView(kind,j);save()};
+ });
+}
+function load(state){
+ ph.classList.add('af-restoring');
+ requestAnimationFrame(()=>requestAnimationFrame(()=>ph.classList.remove('af-restoring')));
+ const s=state?.privateContent||{};
+ if(Array.isArray(s.sets))exerciseState.forEach((e,i)=>{
+   const z=s.sets[i];if(!z||!Number.isFinite(z.kg)||!Number.isInteger(z.reps)||!Array.isArray(z.entries)||z.entries.length!==counts[i]||!z.entries.every(v=>v===null||Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)))return;
+   Object.assign(e,{kg:clamp(z.kg,0,500),reps:clamp(z.reps,1,99),set:index(z.set,counts[i]-1),entries:z.entries.slice()});
+ });
+ for(const m of ['fin','cash']){
+   statePeriods[m]=index(s.periods?.[m],3,statePeriods[m]);
+   moneyView(m,statePeriods[m]);
+ }
+ changeExercise(index(s.exercise,7,2));pick=index(s.pick,5,5);paintHistory();
+ go(tabs.some(b=>b.dataset.go===s.active)?s.active:'home',false);
+ settle(active==='gym'&&s.open===true,false,false);
+}
+styling();load(window.openai?.widgetState);
+window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState;if(s)load(s)});
+if(globalThis.Tweak){
+ const style=new Tweak({container:ph,onChange:styling});
+ style.addSlider(settings,'switchTime',{min:100,max:320,step:5,unit:'ms',label:'Tab fade'});
+ style.addSlider(settings,'sheetSpeed',{min:180,max:600,step:10,unit:'ms',label:'History opening'});
+ style.addColorPicker(settings,'accent',{label:'Primary action',reference:'--af-bluebtn'});
+}
+})();
+</script>
+
+</body></html>

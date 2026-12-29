@@ -1,9 +1,11 @@
 import { createContext, useContext, useMemo, useState } from 'react'
-import { TARGETS } from './data'
+import { isUsualFood, withUsualFoods } from './usualFoods'
+import { nutritionTargets, targetsOn } from './homeGoals'
 import { useOs } from './os'
-import { useClock, usePersistentState } from './hooks'
+import { useToday, usePersistentState } from './hooks'
 import { useHomeGoals } from './useHomeGoals'
-import { dateKey, todayKey } from './dates'
+import { signature, isComplete } from './mobile/day'
+import { dateKey, isDateKey, todayKey } from './dates'
 
 const DEFAULT_PRESETS = [
   // Breakfast
@@ -48,29 +50,53 @@ const nutrition = (item, partial = false) => {
 export function FoodProvider({ children }) {
   const os = useOs()
   const [home] = useHomeGoals()
-  const targets = { ...TARGETS, protein: home.goals.protein }
-  const [presets, setPresets] = usePersistentState('afd-presets', DEFAULT_PRESETS, Array.isArray)
+  const targets = nutritionTargets(home.goals)
+  const [coverage, setCoverage] = usePersistentState('afd-food-coverage', {}, v => v && typeof v === 'object' && !Array.isArray(v))
+  const [savedPresets, setPresets] = usePersistentState('afd-presets', DEFAULT_PRESETS, Array.isArray)
+  const presets = useMemo(() => withUsualFoods(savedPresets).filter(item => !item.removed), [savedPresets])
   const [logs, setLogs] = usePersistentState('afd-food-log', {}, v => v && typeof v === 'object' && !Array.isArray(v))
   const [removed, setRemoved] = useState(null)
 
-  const today = dateKey(useClock())
+  const today = useToday()
   const entries = useMemo(() => logs[today] || [], [logs, today])
   const totals = useMemo(() => entries.reduce(
     (a, e) => ({ kcal: a.kcal + e.kcal, protein: a.protein + (e.protein || 0), carbs: a.carbs + (e.carbs || 0), fat: a.fat + (e.fat || 0) }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 }
   ), [entries])
 
-  const addEntry = (item, day = todayKey()) => {
-    const values = nutrition(item)
-    if (!values) { os?.announce('Enter non-negative nutrition values', 'var(--down)'); return false }
-    const uid = crypto.randomUUID()
-    const entry = { ...item, ...values, time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), uid }
-    setLogs(prev => ({ ...prev, [day]: [...(prev[day] || []), entry] }))
-    os?.announce(`${entry.name} logged`, 'var(--acc-food)', {
-      label: 'Undo',
-      onClick: () => setLogs(previous => ({ ...previous, [day]: (previous[day] || []).filter(item => item.uid !== uid) }))
-    }, `${values.kcal.toLocaleString()} kcal · ${values.protein.toLocaleString()} g protein`)
+  const targetsFor = day => targetsOn(home, day)
+  const toggleComplete = (day = todayKey()) => {
+    const meals = logs[day]
+    if (!meals?.length || day > todayKey()) return
+    const complete = isComplete(meals, coverage[day])
+    const saved = setCoverage(prev => ({ ...prev, [day]: complete ? { ...prev[day], signature:'', reopenedAt:new Date().toISOString() } : {
+      completedAt: new Date().toISOString(), signature: signature(meals), targets: targetsFor(day),
+    } }))
+    if (saved === false) return os?.announce('Change pending · Retry in Settings', 'var(--down)')
+    os?.announce(complete ? 'Food log reopened' : 'Food log marked complete')
   }
+  const addEntries = (items, day = todayKey()) => {
+    if (!items.length || !isDateKey(day) || day > todayKey() || items.some(item => !nutrition(item))) {
+      os?.announce('Check the date and nutrition values', 'var(--down)')
+      return false
+    }
+    const now = new Date()
+    const current = day === dateKey(now)
+    const additions = items.map(item => ({
+      ...item, ...nutrition(item), uid: crypto.randomUUID(), createdAt: now.toISOString(),
+      mealHour: current ? now.getHours() : null,
+      time: current ? now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '',
+    }))
+    const ids = new Set(additions.map(a => a.uid))
+    const saved = setLogs(prev => ({ ...prev, [day]: [...(prev[day] || []), ...additions] }))
+    if (saved === false) { os?.announce('Meal pending · Retry in Settings', 'var(--down)'); return false }
+    os?.announce(items.length === 1 ? additions[0].name + ' logged' : items.length + ' items copied', 'var(--acc-food)', {
+      label: 'Undo',
+      onClick: () => setLogs(previous => ({ ...previous, [day]: (previous[day] || []).filter(item => !ids.has(item.uid)) }))
+    }, additions.reduce((n, a) => n + a.kcal, 0).toLocaleString() + ' kcal · ' + (current ? 'Today' : day))
+    return true
+  }
+  const addEntry = (item, day) => addEntries([item], day)
   const removeEntry = (uid, day = todayKey()) => {
     const ids = new Set(Array.isArray(uid) ? uid : [uid])
     const items = (logs[day] || []).map((entry, index) => ({ entry, index })).filter(item => ids.has(item.entry.uid))
@@ -99,15 +125,18 @@ export function FoodProvider({ children }) {
     if (!values) return false
     setPresets(prev => [...prev, { ...item, ...values, id: crypto.randomUUID() }])
   }
-  const removePreset = id => setPresets(prev => prev.filter(x => x.id !== id))
+  const removePreset = id => setPresets(prev => withUsualFoods(prev).flatMap(item => {
+    if (item.id !== id) return [item]
+    return isUsualFood(item) ? [{ ...item, removed: true }] : []
+  }))
   const updatePreset = (id, patch) => {
     const values = nutrition(patch, true)
     if (!values) return false
-    setPresets(prev => prev.map(p => (p.id === id ? { ...p, ...patch, ...values } : p)))
+    setPresets(prev => withUsualFoods(prev).map(p => (p.id === id ? { ...p, ...patch, ...values } : p)))
   }
 
   const value = {
-    presets, entries, totals, logs, targets,
+    presets, entries, totals, logs, targets, coverage, toggleComplete, addEntries, targetsFor,
     remaining: targets.kcal - totals.kcal,
     proteinLeft: targets.protein - totals.protein,
     addEntry, removeEntry, updateEntry, removed, undoRemoval, addPreset, removePreset, updatePreset,

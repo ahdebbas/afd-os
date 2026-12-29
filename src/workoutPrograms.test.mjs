@@ -5,20 +5,20 @@ import { BEIRUT_PROGRAM, LEGACY_BEIRUT_PROGRAM, migrateBeirutProgram, nextProgra
 import { exerciseId } from './workoutHistory.js'
 import { CLOUD_STATE_KEYS } from './cloudSync.js'
 
-test('legacy sessions remain in the current gym without mutating history', () => {
+test('legacy sessions retain unknown location without mutating history', () => {
   const sessions = [
     { date: '2026-01-01', idx: 2, name: FITNESS.program[2].name },
     { date: '2026-01-02', programId: 'beirut', idx: 0, name: BEIRUT_PROGRAM[0].name },
   ]
-  assert.equal(sessionProgramId(sessions[0]), 'current')
-  assert.deepEqual(sessionsForProgram(sessions, 'current'), [sessions[0]])
+  assert.equal(sessionProgramId(sessions[0]), 'unknown')
+  assert.deepEqual(sessionsForProgram(sessions, 'current'), [])
   assert.deepEqual(sessionsForProgram(sessions, 'beirut'), [sessions[1]])
   assert.equal(sessions[0].programId, undefined)
 })
 
-test('each gym resumes its own rotation after months away, regardless of the other gym', () => {
+test('historical templates resolve their original rotation after months away, regardless of the other gym', () => {
   const sessions = [
-    { date: '2025-01-01', idx: 2, name: FITNESS.program[2].name },
+    { date: '2025-01-01', programId: 'current', idx: 2, name: FITNESS.program[2].name },
     { date: '2025-01-02', programId: 'beirut', idx: 0, name: BEIRUT_PROGRAM[0].name },
   ]
   assert.equal(nextProgramWorkoutIdx(FITNESS.program, sessions, 'current'), 3)

@@ -70,7 +70,7 @@ html.dark .dayline-dialog {
 .mobile-app.ink-ice .island-idle { flex-wrap: nowrap; gap: 8px; }
 .mobile-app.ink-ice .island-idle > div:last-child { flex: 0 0 auto; justify-content: flex-end; }
 .dayline-brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.dayline-brand-mark { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 10px; background: var(--acc-os); color: var(--cp-accent-fg); }
+.dayline-brand-mark { display: block; width: 32px; height: 32px; flex: none; border-radius: 24%; }
 .dayline-brand strong { font-size: 1.1875rem; font-weight: 780; letter-spacing: -.04em; }
 .dayline-brand-name { color: var(--ink-2); font-size: .8125rem; }
 .mobile-app.ink-ice .app-header :is(button[aria-label="Settings"], button[aria-label$="theme"]) {

@@ -15,16 +15,18 @@ test('identity merges spelling aliases and renamed lifts but never different equ
   assert.notEqual(exerciseId('Machine Shoulder Press'), exerciseId('Smith Machine Shoulder Press'))
 })
 
-test('last logged weight, date and PRs follow shared exercises across programs without mutating sessions', () => {
+test('last weights and PRs require a gym when history mixes locations', () => {
   const sessions = [
     { date: '2026-10-05', programId: 'beirut', weights: { 'Cable Rear Delt Fly': 17.5 } },
     { date: '2026-10-02', weights: { 'Rear Delt Cable Fly': 20 } },
   ]
   const before = JSON.stringify(sessions)
-  assert.deepEqual(lastRecordedWeight(sessions, 'Rear Delt Cable Fly'), { date: '2026-10-05', weight: 17.5 })
-  assert.deepEqual(lastRecordedWeight(sessions, 'Cable Rear Delt Fly', '2026-10-05'), { date: '2026-10-02', weight: 20 })
-  assert.equal(exercisePR(sessions, 'Rear Delt Cable Fly'), 20)
-  assert.deepEqual(workoutPRs(sessions), [['Cable Rear Delt Fly', 20]])
+  assert.deepEqual(lastRecordedWeight(sessions, 'Rear Delt Cable Fly', undefined, 'beirut'), { date: '2026-10-05', weight: 17.5 })
+  assert.deepEqual(lastRecordedWeight(sessions, 'Cable Rear Delt Fly', '2026-10-05', 'beirut'), null)
+  assert.equal(exercisePR(sessions, 'Rear Delt Cable Fly', 'beirut'), 17.5)
+  assert.equal(lastRecordedWeight(sessions, 'Rear Delt Cable Fly'), null)
+  assert.deepEqual(workoutPRs(sessions), [])
+  assert.deepEqual(workoutPRs(sessions, {}, 'beirut'), [['Cable Rear Delt Fly', 17.5]])
   assert.equal(JSON.stringify(sessions), before)
 })
 

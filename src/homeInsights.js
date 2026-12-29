@@ -2,6 +2,7 @@ import { holdingSymbol, holdingValue, sessionIdx } from './data.js'
 import { buildCashProjection } from './cashPulse.js'
 import { dateKey, isDateKey } from './dates.js'
 import { checkedExercises, exercisesForWorkout, workoutProgressKey } from './workoutHistory.js'
+import { workingSets } from './workoutSession.js'
 import { nextProgramWorkoutIdx } from './workoutPrograms.js'
 
 const clamp = value => Math.max(0, Math.min(1, value))
@@ -33,10 +34,11 @@ export function weeklyTrainingGoal(sessions, target, now = new Date()) {
   const today = dateKey(now)
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
   const weekStart = dateKey(monday)
-  const loggedDays = new Set(sessions.filter(session => isDateKey(session?.date) && session.date >= weekStart && session.date <= today).map(session => session.date))
+  const week = sessions.filter(session => isDateKey(session?.date) && session.date >= weekStart && session.date <= today)
+  const loggedDays = new Set(week.map(session => session.date))
   const current = loggedDays.size
   return {
-    available: true, current, target, weekStart, loggedDays,
+    available: true, current, target, weekStart, loggedDays, workingSets:workingSets(week).length,
     remaining: Math.max(0, target - current),
     progress: clamp(current / target), complete: current >= target,
     loggedToday: loggedDays.has(today),
@@ -48,7 +50,7 @@ export function daylineWorkout({ date, programId, program, legacyProgram, sessio
   const suggested = nextProgramWorkoutIdx(program, sessions.filter(item => item.date <= date), programId)
   const forDay = day => {
     const { name } = program[day]
-    const key = workoutProgressKey(date, name)
+    const key = workoutProgressKey(date, program[day].rotationDay == null ? name : programId + ':' + name)
     const exercises = exercisesForWorkout({ date, programId, day, program, legacyProgram, session, swaps })
     const checked = checkedExercises(progress, key)
     const completed = exercises.filter(exercise => checked.includes(exercise.name)).length
@@ -57,7 +59,7 @@ export function daylineWorkout({ date, programId, program, legacyProgram, sessio
   }
   if (session) return forDay(Math.max(0, Math.min(program.length - 1, sessionIdx(session, program))))
   const next = forDay(suggested)
-  if (next.completed) return next
+  if (program[0].rotationDay === 0 || next.completed) return next
   for (let day = 0; day < program.length; day++) {
     if (day === suggested) continue
     const workout = forDay(day)
@@ -107,7 +109,7 @@ export function portfolioSignal(finance, quotes, meta = {}) {
   const msft = finance.msft
   if (!amount(msft?.shares)) missingCount++
   else if (Number(msft.shares) > 0) {
-    const quote = usableQuotes.MSFT
+    const quote = !msft.pendingSplit && usableQuotes.MSFT
     const price = quote?.price ?? msft.price
     if (!Number.isFinite(Number(price)) || Number(price) <= 0) missingCount++
     else positions.push({
@@ -120,7 +122,7 @@ export function portfolioSignal(finance, quotes, meta = {}) {
     if (holding.ticker === 'USD') continue
     if (holding.units != null && !amount(holding.units)) { missingCount++; continue }
     if (holding.units != null && Number(holding.units) === 0) continue
-    const quote = usableQuotes[holdingSymbol(holding)]
+    const quote = !holding.pendingSplit && usableQuotes[holdingSymbol(holding)]
     const quoted = !!quote && holding.units != null
     const value = holdingValue(holding, usableQuotes)
     if (!amount(value)) { missingCount++; continue }

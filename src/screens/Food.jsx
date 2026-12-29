@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { FOOD_CATEGORIES, foodInCategory, foodPhoto, foodPhotoIndex } from '../usualFoods'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Apple, Beef, ChevronDown, Coffee, Cookie, Drumstick, Egg, Fish, LoaderCircle, Milk, Salad, Sandwich, Scale, Upload, UtensilsCrossed, Wheat, Droplets, X, Plus, Pencil, ArrowUp, Check } from 'lucide-react'
+import { Apple, Beef, ChevronLeft, ChevronRight, ClipboardList, Coffee, Cookie, Drumstick, Egg, Fish, LoaderCircle, Milk, Salad, Sandwich, Scale, Camera, UtensilsCrossed, Wheat, X, Plus, Pencil, ArrowUp, Check } from 'lucide-react'
+import { Nutrition } from '../mobile/Widgets'
+import { shiftDay } from '../mobile/trends'
 import { useFood } from '../store'
-import { TARGETS } from '../data'
-import { SegBar, Label, Odometer, DayStrip, Sheet } from '../ui'
-import { dateKey, isDateKey, todayKey } from '../dates'
-import { revealScreenSection, usePersistentState } from '../hooks'
+import { CopyMeals, Ingredients } from '../mobile/FoodReview'
+import { isComplete } from '../mobile/day'
+import { Label, DayStrip, Sheet } from '../ui'
+import { dateKey, todayKey } from '../dates'
+import { revealScreenSection, useClock } from '../hooks'
 import { combineItems, prepareFoodPhoto, requestFoodImageAnalysis, requestFoodTextAnalysis } from '../nl'
 import { useOs } from '../os'
 import { fetchWhoopCalories, WHOOP_POLL_MS } from '../whoop'
 import { WhoopBudgetFooter } from '../whoopInsights'
-import { FoodEntryEditor, FoodUndo, RecentMeals } from '../FoodActions'
+import { FoodImage } from '../FoodImage'
+import { FoodEntryEditor, FoodUndo, RecentMeals, MealPicker } from '../FoodActions'
 
 const FOOD_CATEGORY_MAP = {
   protein: { Icon: Egg, color: 'var(--acc-food)' },
@@ -49,18 +54,15 @@ export const FoodIcon = ({ item, size = 20 }) => {
   return <Icon size={size} strokeWidth={2.25} />
 }
 
-const TREND_MACROS = [
-  { key: 'protein', label: 'P', color: 'var(--fuel-protein)', kcalPerG: 4 },
-  { key: 'carbs', label: 'C', color: 'var(--fuel-carbs)', kcalPerG: 4 },
-  { key: 'fat', label: 'F', color: 'var(--fuel-fat)', kcalPerG: 9 },
-]
-
-function FoodPlate({ preset, large = false }) {
+function FoodPlate({ preset }) {
+  const image = foodPhoto(preset)
+  const photo = foodPhotoIndex(preset?.name)
+  if (image || photo >= 0) return <FoodImage item={preset} className="m-photo" />
   const tone = FOOD_CATEGORY_MAP[foodCategory(preset)].color
   return (
-    <div className={`food-plate ${large ? 'food-plate-lg' : ''}`} style={{ '--plate-tone': tone }} aria-hidden="true">
+    <div className="food-plate" style={{ '--plate-tone': tone }} aria-hidden="true">
       <span className="food-plate-glow" />
-      <span className="food-plate-dish"><FoodIcon item={preset} size={large ? 22 : 20} /></span>
+      <span className="food-plate-dish food-plate-emoji">{preset?.emoji || <FoodIcon item={preset} size={20} />}</span>
     </div>
   )
 }
@@ -81,43 +83,36 @@ const scalePreset = (p, f) => ({
   portion: f,
 })
 
-function macroPhrase(entry) {
-  const protein = entry.protein || 0
-  const carbs = entry.carbs || 0
-  const fat = entry.fat || 0
-  if (protein >= 45) return 'protein anchor'
-  if (carbs >= 25 && fat <= 10) return 'clean carb lift'
-  if (fat >= 18) return 'rich and filling'
-  if (entry.kcal <= 120) return 'small bite'
-  return 'balanced add'
-}
-
 function dayNote(entries, totals, remaining, isToday, proteinTarget) {
-  if (!entries.length) return isToday ? 'Start with one tap. Keep it honest and light.' : 'No meals were logged on this day.'
-  if (remaining < 0) return `Over target by ${Math.abs(remaining).toLocaleString()} kcal. Keep the rest of the day simple.`
-  if (totals.protein >= proteinTarget) return 'Protein is covered. The remaining calories are optional, not a chase.'
-  return `${Math.max(0, Math.round(proteinTarget - totals.protein))}g protein still open. Pick the next thing with purpose.`
+  if (!entries.length) return isToday ? 'Log your first meal to track today’s totals.' : 'No meals were logged on this day.'
+  if (remaining < 0) return `${Math.abs(remaining).toLocaleString()} kcal above target.`
+  if (totals.protein >= proteinTarget) return 'Protein target reached.'
+  return `${Math.max(0, Math.round(proteinTarget - totals.protein))} g of protein left to reach your target.`
 }
 
 function JournalEntry({ entry, preset, canRemove, onRemove, onEdit, count = 1, hideTime = false }) {
+  const Meal = canRemove ? 'button' : 'div'
   return (
     <article className="food-journal-entry">
-      <FoodPlate preset={preset || entry} />
-      <div className="food-journal-content min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-[15px] font-semibold t1 leading-tight truncate">{entry.name}{entry.portion && entry.portion !== 1 ? ` · ${fracLabel(entry.portion)}` : ''}{count > 1 ? ` ×${count}` : ''}</h3>
-            <p className="text-[11px] t3 mt-0.5 truncate">{macroPhrase(entry)}{hideTime ? '' : ` · ${entry.time || 'logged'}`}</p>
+      <Meal className="meal-edit" onClick={canRemove ? onEdit : undefined}
+        aria-label={canRemove ? `Edit ${entry.name}` : undefined} aria-haspopup={canRemove ? 'dialog' : undefined}>
+        <FoodPlate preset={preset || entry} />
+        <div className="food-journal-content min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-semibold t1 leading-tight truncate">{entry.name}{entry.estimated ? ' · est.' : ''}{entry.portion && entry.portion !== 1 ? ` · ${fracLabel(entry.portion)}` : ''}{count > 1 ? ` ×${count}` : ''}</h3>
+              {!hideTime && entry.time && <p className="text-[11px] t3 mt-0.5">{entry.time}</p>}
+            </div>
+            <div className="text-right shrink-0">
+              <div className="text-[13px] font-bold t1">{entry.kcal * count}</div>
+              <div className="text-[9px] t3 uppercase tracking-[0.12em]">kcal</div>
+            </div>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-[13px] font-bold t1">{entry.kcal * count}</div>
-            <div className="text-[9px] t3 uppercase tracking-[0.12em]">cal</div>
-          </div>
+          <div className="m-meal-macros t3">{count > 1 ? macroLine({ protein: (entry.protein || 0) * count, carbs: (entry.carbs || 0) * count, fat: (entry.fat || 0) * count }) : macroLine(entry)}</div>
         </div>
-        <div className="mono text-[10px] t3 mt-2">{count > 1 ? macroLine({ protein: (entry.protein || 0) * count, carbs: (entry.carbs || 0) * count, fat: (entry.fat || 0) * count }) : macroLine(entry)}</div>
-      </div>
+        {canRemove && <Pencil size={15} aria-hidden="true"/>}
+      </Meal>
       {canRemove && <div className="food-journal-actions flex items-center gap-1">
-          <button onClick={onEdit} title={`Edit ${entry.name}`} aria-label={`Edit ${entry.name}`} className="food-delete press"><Pencil size={15} /></button>
           <button onClick={onRemove} aria-label={`Remove ${entry.name}${count > 1 ? ' group' : ''}`} className="food-delete press">
             <X size={12} strokeWidth={2.6} />
           </button>
@@ -126,100 +121,28 @@ function JournalEntry({ entry, preset, canRemove, onRemove, onEdit, count = 1, h
   )
 }
 
-/** Last 7 days of fuel: stacked macro bars vs target, streak, averages. Built from the existing log. */
-function History({ logs }) {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date()
-    d.setDate(d.getDate() - (6 - i))
-    const key = dateKey(d)
-    const day = (logs[key] || []).reduce(
-      (a, e) => ({ kcal: a.kcal + e.kcal, protein: a.protein + (e.protein || 0), carbs: a.carbs + (e.carbs || 0), fat: a.fat + (e.fat || 0) }),
-      { kcal: 0, protein: 0, carbs: 0, fat: 0 }
-    )
-    return { key, ...day, label: d.toLocaleDateString('en-US', { weekday: 'narrow' }), isToday: i === 6 }
-  })
-  const tracked = days.filter(d => d.kcal > 0)
-  const avgOf = k => (tracked.length ? Math.round(tracked.reduce((a, d) => a + d[k], 0) / tracked.length) : 0)
-  const avgKcal = avgOf('kcal')
-
-  let streak = 0
-  for (let i = days.length - 1; i >= 0; i--) {
-    const d = days[i]
-    if (d.kcal > 0 && d.kcal <= TARGETS.kcal) streak++
-    else if (d.isToday && d.kcal === 0) continue // today not logged yet doesn't break it
-    else break
-  }
-
-  return (
-    <section className="panel p-6 food-history" aria-label="7-day nutrition trend">
-      <div className="food-trend-heading flex items-center justify-between mb-4">
-        <Label>Trend · 7 days</Label>
-        <span className="mono text-[10px] t3">
-          {streak > 0 && <span className="acc">{streak}d on target · </span>}
-          avg {avgKcal ? avgKcal.toLocaleString() : '—'}
-        </span>
-      </div>
-
-      {tracked.length === 0 ? <p className="food-note">Your weekly trend starts with your first logged meal.</p> : <div className="flex items-end justify-between gap-2 h-24" aria-hidden="true">
-        {days.map(d => {
-          const macroKcal = TREND_MACROS.map(m => d[m.key] * m.kcalPerG)
-          const macroSum = macroKcal.reduce((a, v) => a + v, 0)
-          const over = d.kcal > TARGETS.kcal
-          return (
-            <div key={d.key} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-              <div className="hbar w-full overflow-hidden flex flex-col-reverse" style={{
-                height: `${Math.max(d.kcal > 0 ? 8 : 3, Math.min(100, (d.kcal / TARGETS.kcal) * 100))}%`,
-                background: 'var(--track)',
-                opacity: d.isToday || over ? 1 : 0.65,
-                boxShadow: d.isToday && d.kcal > 0 ? '0 0 8px var(--acc)' : 'none',
-              }}>
-                {d.kcal > 0 && TREND_MACROS.map((m, i) => (
-                  <div key={m.key} style={{ height: `${(macroKcal[i] / Math.max(d.kcal, macroSum)) * 100}%`, background: m.color }} />
-                ))}
-              </div>
-              <span className={`mono text-[9px] ${over ? 'down' : d.isToday ? 'acc' : 't3'}`}>{d.label}</span>
-            </div>
-          )
-        })}
-      </div>}
-
-      <div className="food-trend-legend mt-4 pt-4 hairline-t flex items-center justify-between">
-        {TREND_MACROS.map(m => (
-          <span key={m.key} className="mono text-[10px] t3 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-[2px]" style={{ background: m.color }} aria-hidden="true" />
-            {m.label} avg <span className="t1 font-semibold">{avgOf(m.key)}g</span>
-          </span>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-
-export default function Food() {
-  const { presets, logs, targets, addEntry, removeEntry, addPreset, removePreset, updatePreset } = useFood()
+export default function Food({ active = true }) {
+  const { presets, logs, targetsFor, coverage, toggleComplete, addEntry, removeEntry, addPreset, removePreset, updatePreset } = useFood()
   const os = useOs()
-  // Persisted so a reload mid-session resumes on the same day.
-  const [date, setDate] = usePersistentState('afd-food-day', todayKey(), isDateKey)
-  const isToday = date === todayKey()
-  const canEdit = date <= todayKey()
+  const now = useClock()
+  const today = dateKey(now)
+  const [pickedDate, setDate] = useState(null)
+  const date = pickedDate || today
+  const targets = targetsFor(date)
+  const isToday = date === today
+  const canEdit = date <= today
+  const [copy, setCopy] = useState(null)
   const [entryEditor, setEntryEditor] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const composerRef = useRef(null)
-
-  useEffect(() => {
-    let frame
-    const onOpen = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => revealScreenSection(composerRef.current))
-    }
-    window.addEventListener('afd-open-food', onOpen)
-    return () => { window.removeEventListener('afd-open-food', onOpen); cancelAnimationFrame(frame) }
-  }, [])
+  const journalRef = useRef(null)
+  const [calendar, setCalendar] = useState(false)
+  const [expanded, setExpanded] = useState(false)
 
   // WHOOP: calories burned for the current cycle. Pulled once on mount (today only).
   const [whoop, setWhoop] = useState(null)
   useEffect(() => {
+    if (!active) return
     let alive = true
     const loadWhoop = async () => {
       const data = await fetchWhoopCalories()
@@ -247,39 +170,32 @@ export default function Food() {
       window.removeEventListener('focus', onVisibility)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [])
+  }, [active])
 
-  // Selected-day view, derived from the log. Editing (add/remove) only applies to today.
+  // Past days remain editable. Future days cannot receive new entries.
   const entries = logs[date] || []
   const totals = entries.reduce(
     (a, e) => ({ kcal: a.kcal + e.kcal, protein: a.protein + (e.protein || 0), carbs: a.carbs + (e.carbs || 0), fat: a.fat + (e.fat || 0) }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 }
   )
-  const remaining = TARGETS.kcal - totals.kcal
-  const progress = Math.min(1, totals.kcal / TARGETS.kcal)
-
+  const complete = isComplete(entries, coverage[date])
+  const remaining = targets.kcal - totals.kcal
   const dayStatus = key => {
     if (key === todayKey()) return 'today'
     const day = logs[key]
     if (!day || day.length === 0) return 'empty'
     const k = day.reduce((a, e) => a + e.kcal, 0)
-    return k > 0 && k <= TARGETS.kcal ? 'win' : 'miss'
+    if (!isComplete(day, coverage[key])) return 'partial'
+    return k <= coverage[key].targets?.kcal ? 'win' : 'miss'
   }
 
-  const dayLabel = isToday ? 'Today' : (() => {
-    const d = new Date(date + 'T00:00:00')
-    return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}`
-  })()
-
-  // Comparative one-liner under the gauge: real number + the next action.
-  const insight = (() => {
-    if (totals.kcal === 0) return isToday ? 'Nothing logged yet — tap a preset to start' : 'No food logged this day'
-    if (remaining < 0) return `${Math.abs(remaining).toLocaleString()} kcal over target`
-    const pLeft = Math.max(0, Math.round(targets.protein - totals.protein))
-    return pLeft > 0
-      ? `${remaining.toLocaleString()} kcal left · ${pLeft}g protein to go`
-      : `${remaining.toLocaleString()} kcal left · protein hit ✓`
-  })()
+  const changeDay = value => {
+    closeCustomForm()
+    setPortionFor(null)
+    setEntryEditor(null)
+    setCalendar(false)
+    setDate(value === today ? null : value)
+  }
 
   const [editMode, setEditMode] = useState(false)
   const [activeCategory, setActiveCategory] = useState('Meals')
@@ -309,11 +225,28 @@ export default function Food() {
     setForm(blankForm)
   }
 
+  const openDay=useEffectEvent(day=>{
+    if (day!==date) changeDay(day)
+    if (day===today) setDate(null)
+  })
+  useEffect(() => {
+    let frame
+    const onOpen = event => {
+      cancelAnimationFrame(frame)
+      openDay(event.detail?.day || todayKey())
+      if (event.detail === 'copy') { setCopy(todayKey()); return }
+      frame = requestAnimationFrame(() => revealScreenSection(event.detail === 'journal' ? journalRef.current : composerRef.current))
+    }
+    window.addEventListener('afd-open-food', onOpen)
+    return () => { window.removeEventListener('afd-open-food', onOpen); cancelAnimationFrame(frame) }
+  }, [])
+
   const runFoodAnalysis = async getItems => {
     cancelFoodAnalysis()
     const id = analysisRequestRef.current.id + 1
     const controller = new AbortController()
     analysisRequestRef.current = { id, controller }
+    const timeout=setTimeout(()=>controller.abort(new DOMException('Food analysis timed out. Try again or enter macros manually.','TimeoutError')),35000)
     setEditMode(false)
     setPortionFor(null)
     setForm(blankForm)
@@ -321,11 +254,12 @@ export default function Food() {
     setAnalysisStatus('loading')
 
     try {
-      const meal = combineItems(await getItems(controller.signal))
+      const components = await getItems(controller.signal)
+      const meal = combineItems(components)
       if (analysisRequestRef.current.id !== id) return false
       setForm({
         ...blankForm,
-        name: meal.name,
+        components, name: meal.name,
         kcal: String(meal.kcal),
         protein: String(meal.protein),
         carbs: String(meal.carbs),
@@ -341,6 +275,7 @@ export default function Food() {
       os?.announce(message, 'var(--down)')
       return false
     } finally {
+      clearTimeout(timeout)
       if (analysisRequestRef.current.id === id) analysisRequestRef.current.controller = null
     }
   }
@@ -369,20 +304,18 @@ export default function Food() {
   const openEdit = p => {
     cancelFoodAnalysis()
     setForm({ name: p.name, kcal: String(p.kcal), protein: String(p.protein ?? ''), carbs: String(p.carbs ?? ''),
-      fat: String(p.fat ?? ''), category: p.category || 'Meals', save: false, editId: p.id })
+      fat: String(p.fat ?? ''), category: p.category === 'Restaurants' ? 'Meals' : p.category || 'Meals', save: false, editId: p.id })
     setShowForm(true)
     setEditMode(false)
   }
 
-  const CATEGORIES = ['Breakfast', 'Snacks', 'Meals', 'Build', 'Drinks']
-  const filteredPresets = presets.filter(p => p.category === activeCategory)
+  const CATEGORIES = FOOD_CATEGORIES
+  const filteredPresets = presets.filter(p => foodInCategory(p, activeCategory))
 
-  const macros = [
-    { Icon: Beef, label: 'Protein', val: totals.protein, target: targets.protein, color: 'var(--fuel-protein)' },
-    { Icon: Wheat, label: 'Carbs', val: totals.carbs, target: TARGETS.carbs, color: 'var(--fuel-carbs)' },
-    { Icon: Droplets, label: 'Fat', val: totals.fat, target: TARGETS.fat, color: 'var(--fuel-fat)' },
-  ]
-
+  const afterCopy = template => {
+    setCopy(null)
+    if (template) os.announce('Saved to Meals')
+  }
   const presetByName = useMemo(() => new Map(presets.map(p => [p.name, p])), [presets])
   const journalGroups = entries.map(entry => ({ entry, items: [entry] }))
 
@@ -410,6 +343,7 @@ export default function Food() {
       carbs: +form.carbs || 0,
       fat: +form.fat || 0,
       category: form.category,
+      ...(form.components ? { components:form.components, estimated:true } : {}),
     }
     if (form.editId) {
       updatePreset(form.editId, item) // edit existing preset, don't log it
@@ -426,26 +360,34 @@ export default function Food() {
 
   return (
     <div className="module-layout food-layout food-journal ios-food space-y-4" style={{ '--acc': 'var(--acc-food)' }}>
-      <details className="food-day-picker food-date-disclosure" aria-label="Food calendar">
-        <summary><span>{dayLabel}</span><small>{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</small><ChevronDown size={16} aria-hidden="true" /></summary>
-        <DayStrip value={date} onChange={value => { closeCustomForm(); setPortionFor(null); setEntryEditor(null); setDate(value) }} status={dayStatus} />
-      </details>
-
+      <div className="duo-food-main">
+      <div className="m-title">
+        <h1>Food</h1>
+        <div className="m-picker">
+          <button aria-label="Previous day" onClick={() => changeDay(shiftDay(date,-1))}><ChevronLeft/></button>
+          <button aria-label="Food calendar" aria-expanded={calendar} onClick={() => setCalendar(!calendar)}>{isToday ? 'Today, ' : ''}{new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short', day:'numeric'})}</button>
+          <button aria-label="Next day" onClick={() => changeDay(shiftDay(date,1))} disabled={date >= todayKey()}><ChevronRight/></button>
+        </div>
+      </div>
+      {calendar && <DayStrip value={date} onChange={changeDay} status={dayStatus}/>}
       <div className="food-workspace">
+      <Nutrition summary goals={targets} entries={entries} totals={totals} onOpenLabel="View food log" onOpen={() => revealScreenSection(journalRef.current)}/>
       <FoodUndo />
-        <section className="food-entry-panel" ref={composerRef} tabIndex={-1} aria-labelledby={canEdit ? 'food-entry-title' : undefined}>
-          {canEdit && <>
+        {canEdit && <section className="food-entry-panel" ref={composerRef} tabIndex={-1} aria-labelledby={canEdit ? 'food-entry-title' : undefined}>
           <div className="food-entry-head">
             <div>
-              <h2 id="food-entry-title">Log a meal</h2>
-              <p className="food-entry-hint">Describe it, use a photo, or enter macros.</p>
+              <h2 id="food-entry-title"><Salad/>Log a meal</h2>
             </div>
+          </div>
+          <MealPicker day={date} manageOpen={expanded} onManage={() => {
+            setExpanded(open => !open)
+            setEditMode(false)
+          }} />
+          <div className="food-composer">
             <button type="button" onClick={() => photoLibraryInputRef.current?.click()} disabled={analysisStatus === 'loading'}
               className="food-entry-upload press" aria-label="Upload a food photo" title="Upload a food photo">
-              <Upload size={14} /> <span>Photo</span>
+              <Camera size={20}/>
             </button>
-          </div>
-          <div className="food-composer">
             <input value={composerText} onChange={event => setComposerText(event.target.value)} maxLength={600}
               onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && analysisStatus !== 'loading') { event.preventDefault(); void analyzeText() } }}
               placeholder="What did you eat?" aria-label="Describe what you ate" className="food-composer-field" />
@@ -457,6 +399,7 @@ export default function Food() {
               onChange={analyzePhoto} className="hidden" aria-label="Food photo" />
           </div>
 
+          <small className="day-caption">Gemini estimates submitted text or photos. Check before saving.</small>
           <button type="button" className="food-manual-link" aria-expanded={showForm && !form.editId}
             onClick={() => { if (showForm) closeCustomForm(); else { cancelFoodAnalysis(); setShowForm(true); setEditMode(false); setPortionFor(null); setForm(blankForm) } }}>
             {showForm && !form.editId ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
@@ -474,6 +417,7 @@ export default function Food() {
               {analysisStatus === 'error' && (
                 <p className="food-photo-status food-photo-error" role="alert">{analysisError}</p>
               )}
+              {form.components && <Ingredients form={form} setForm={setForm}/>}
               <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
                 placeholder="Food name" aria-label="Food name" className="field w-full rounded-2xl px-4 py-3 text-sm outline-none" />
               <div className="food-review-nutrients grid grid-cols-4 gap-2">
@@ -505,39 +449,9 @@ export default function Food() {
               </button>
             </form>
           )}
-          </>}
-          <section className="food-hero" aria-label="Nutrition summary">
-            <div className="food-fuel-body">
-              <div className="food-fuel-energy">
-                <h2 className="food-fuel-kicker">Nutrition</h2>
-                <div className={`food-energy-line${remaining < 0 ? ' down' : ''}`}>
-                  {entries.length ? <Odometer value={Math.abs(remaining)} className="display food-fuel-kcal" /> : null}
-                  <span className="food-fuel-label">{entries.length ? `kcal ${remaining < 0 ? 'over' : 'left'}` : 'No meals logged'}</span>
-                </div>
-                <p className="food-fuel-intake">{entries.length ? `${totals.kcal.toLocaleString()} / ${TARGETS.kcal.toLocaleString()} kcal logged` : `Target: ${TARGETS.kcal.toLocaleString()} kcal`}</p>
-                <div className="food-fuel-track" role="progressbar" aria-label="Calorie target progress"
-                  aria-valuenow={entries.length ? Math.round(progress * 100) : undefined} aria-valuemin={0} aria-valuemax={100}
-                  aria-valuetext={!entries.length ? 'No meals logged' : undefined}>
-                  <SegBar pct={progress} color={remaining < 0 ? 'var(--down)' : 'var(--fuel-protein)'} cells={20} />
-                </div>
-              </div>
-              <div className="food-fuel-macros">
-                {macros.map(({ Icon, label, val, target, color }) => (
-                  <div key={label} className="food-fuel-macro">
-                    <div className="food-fuel-macro-top">
-                      <span className="food-fuel-macro-id" style={{ color }}><Icon size={15} strokeWidth={2.35} aria-hidden="true" /><span>{label}</span></span>
-                      <span className="food-fuel-macro-value">{entries.length ? Math.round(val) : '\u2014'}/{target}g</span>
-                    </div>
-                    <SegBar pct={val / target} color={color} cells={10} />
-                  </div>
-                ))}
-              </div>
-            </div>
-            {isToday && <WhoopBudgetFooter whoop={whoop} eaten={totals.kcal} protein={totals.protein} collapsible />}
-          </section>
-        </section>
+        </section>}
 
-      {canEdit && (
+      {canEdit && expanded && (
       <section className="food-presets" aria-label="Plates">
         <div className="flex items-center justify-between px-1 mb-3">
           <Label>Plates</Label>
@@ -592,11 +506,15 @@ export default function Food() {
       </section>
       )}
 
+      </div>
+      </div>
+
+      <aside className="duo-food-side">
       <div className="food-review">
-      <section className="food-logbook" aria-label="Food journal">
-        <div className="food-journal-head px-1 mb-3">
-          <Label>Journal · {entries.length}</Label>
-          {entries.length > 0 && <span className="mono text-[10px] t3">{insight}</span>}
+      <section ref={journalRef} tabIndex={-1} className="food-logbook m-card" aria-label="Food journal">
+        <div className="m-row">
+          <h2><ClipboardList/>{isToday ? 'Today’s log' : 'Food log'}</h2>
+          <button className="m-link copy-shortcut" onClick={()=>setCopy(date)}>Copy {isToday ? 'yesterday' : 'meals'}</button>
         </div>
         {entries.length === 0 ? (
           <p className="food-note">{canEdit ? 'No meals logged. Choose a plate above or use the meal logger.' : 'No food logged this day.'}</p>
@@ -614,14 +532,17 @@ export default function Food() {
                 onRemove={() => removeEntry(group.items.map(entry => entry.uid), date)}
               />
             ))}
+            <button className="day-line day-blue" aria-pressed={complete} onClick={()=>toggleComplete(date)}>{complete && <Check/>}{complete ? 'Complete · Reopen day' : 'Mark day complete'}</button>
             <p className="food-note">{dayNote(entries, totals, remaining, isToday, targets.protein)}</p>
           </div>
         )}
       </section>
-      <History logs={logs} />
+      {isToday && <WhoopBudgetFooter whoop={whoop} eaten={totals.kcal} protein={totals.protein} collapsible />}
       </div>
-      </div>
-
+      </aside>
+      {copy && active && createPortal(<Sheet open onClose={()=>setCopy(null)} title="Copy meals">
+        <CopyMeals key={copy} day={copy} Plate={FoodPlate} onDone={afterCopy}/>
+      </Sheet>, document.body)}
       {canEdit && showForm && form.editId && createPortal(
         <Sheet open onClose={closeCustomForm} title="Edit plate">
         <form className="food-entry-editor food-plate-sheet" onSubmit={event => { event.preventDefault(); submitCustom() }}>

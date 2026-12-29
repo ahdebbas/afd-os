@@ -11,7 +11,7 @@ export function buildFinanceSnapshot({ finance, quotes, quoteStatus, syncedAt })
     ...(sarwa.holdings || []).map(holding => [holding.ticker, holding.units ?? null, holding.ticker === 'USD' ? holding.value : null]),
     ...(sarwaTrade?.holdings || []).map(holding => ['trade', holding.ticker, holding.units]),
   ])
-  const msftQuote = quotes?.MSFT
+  const msftQuote = msft.pendingSplit ? null : quotes?.MSFT
   const msftPrice = msftQuote?.price ?? msft.price
   const msftDayChange = msftQuote?.changePct ?? msft.dayChangePct
   const msftValue = Math.max(0, (+msft.shares || 0) * (+msftPrice || 0))

@@ -153,6 +153,8 @@ export default defineConfig(({ mode }) => {
       // Don't let the SPA navigation-fallback swallow server routes — /api/* must
       // reach the Vercel functions (WHOOP OAuth), /yq is the finance proxy.
       workbox: {
+        // Root icons are added from includeAssets and the manifest.
+        globPatterns: ['**/*.{js,css,html,webp,jpg}', 'assets/*.{png,svg}'],
         skipWaiting: true,
         clientsClaim: true,
         navigateFallbackDenylist: [/^\/api\//, /^\/yq\//],
@@ -164,7 +166,6 @@ export default defineConfig(({ mode }) => {
         theme_color: '#04060C',
         background_color: '#04060C',
         display: 'standalone',
-        orientation: 'portrait',
         categories: ['health', 'finance', 'productivity'],
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

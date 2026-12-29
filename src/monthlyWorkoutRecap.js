@@ -1,5 +1,6 @@
 import { dateKey } from './dates.js'
-import { exerciseName, workoutPRs } from './workoutHistory.js'
+import { confirmedSets, setupKey, scanDelta } from './workoutSession.js'
+import { gymLabel } from './workoutRotation.js'
 
 const round1 = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : null
 
@@ -24,34 +25,25 @@ export function buildMonthlyWorkoutRecap({ sessions = [], inbody = [], weeklyTar
     ? 'No sessions logged yet this month.'
     : `${sessionsThisMonth.length} logged vs ~${expected} on a ${weeklyTarget}×/week pace.`
 
-  // Baseline is the best weight on record strictly before this month — never the live/current
-  // working weight, so a same-day edit can't be misread as a mid-month gain.
-  const preMonthBest = new Map()
-  for (const s of sessionsBeforeMonth) {
-    for (const [exercise, weight] of workoutPRs([s])) {
-      const w = +weight
-      if (!Number.isFinite(w)) continue
-      const key = exerciseName(exercise)
-      if (!preMonthBest.has(key) || w > preMonthBest.get(key)) preMonthBest.set(key, w)
+  const previous = new Map()
+  const current = new Map()
+  for (const session of [...sessionsBeforeMonth, ...sessionsThisMonth]) {
+    if (!['current', 'beirut'].includes(session.programId)) continue
+    const best = session.date < monthStart ? previous : current
+    const lifts = Array.isArray(session.sets) ? confirmedSets(session) :
+      Object.entries(session.weights ?? {}).map(([exercise, kg]) => ({ exercise, kg }))
+    for (const lift of lifts) {
+      const key = setupKey(session.programId, lift)
+      if (Number.isFinite(lift.kg) && lift.kg > (best.get(key)?.weight ?? 0)) {
+        best.set(key, { exercise:lift.exercise, gym:gymLabel(session.programId), weight:lift.kg })
+      }
     }
   }
-
-  const monthBest = new Map()
-  let heaviestLift = null
-  for (const s of sessionsThisMonth) {
-    for (const [exercise, weight] of workoutPRs([s])) {
-      const w = +weight
-      if (!Number.isFinite(w)) continue
-      const key = exerciseName(exercise)
-      if (!monthBest.has(key) || w > monthBest.get(key)) monthBest.set(key, w)
-      if (!heaviestLift || w > heaviestLift.weight) heaviestLift = { exercise: key, weight: w }
-    }
-  }
-
-  const topGains = [...monthBest.entries()]
-    .map(([exercise, to]) => ({ exercise, from: preMonthBest.get(exercise) ?? null, to }))
-    .filter(gain => gain.from != null && gain.to > gain.from)
-    .map(gain => ({ exercise: gain.exercise, delta: round1(gain.to - gain.from) }))
+  const heaviestLift = [...current.values()].sort((a,b) => b.weight - a.weight)[0] ?? null
+  const topGains = [...current].filter(([key, lift]) => lift.weight > previous.get(key)?.weight)
+    .map(([key, lift]) => ({
+      exercise:lift.exercise, gym:lift.gym, delta:round1(lift.weight - previous.get(key).weight),
+    }))
     .sort((a, b) => b.delta - a.delta)
     .slice(0, 3)
 
@@ -63,11 +55,12 @@ export function buildMonthlyWorkoutRecap({ sessions = [], inbody = [], weeklyTar
   if (latestThisMonth && baseline) {
     bodyChange = {
       type: 'delta',
-      fatPctDelta: round1(latestThisMonth.fatPct - baseline.fatPct),
-      weightDelta: round1(latestThisMonth.weight - baseline.weight),
+      fatPctDelta: scanDelta(baseline, latestThisMonth, 'fatPct'),
+      weightDelta: scanDelta(baseline, latestThisMonth, 'weight'),
     }
   } else if (latestThisMonth) {
-    bodyChange = { type: 'first', fatPct: latestThisMonth.fatPct, weight: latestThisMonth.weight }
+    const first = orderedInbody.find(r => r.date >= monthStart)
+    bodyChange = { type: 'first', fatPct: first.fatPct, weight: first.weight }
   }
 
   return { monthLabel, sessionsCount: sessionsThisMonth.length, paceNote, splitBreakdown, topGains, heaviestLift, bodyChange }

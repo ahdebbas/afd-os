@@ -1,6 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&family=Inter:wght@400;450;500;540;600;640;700;760;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
-@import "./desktop/desktop.css";
 @import "./pulse.css";
 
 /* =====================================================================
@@ -688,6 +687,7 @@ html.dark .food-journal {
   border: 1px solid color-mix(in srgb, var(--plate-tone) 26%, transparent);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.36);
 }
+.food-plate-emoji { font-size: 26px; line-height: 1; }
 .food-preset-card {
   width: 190px;
   flex: 0 0 190px;

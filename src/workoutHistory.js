@@ -1,3 +1,5 @@
+import { withSubstitution } from './workoutRotation.js'
+
 const ALIASES = [
   ['Barbell Back Squat', 'Barbell Squat'],
   ['Incline Dumbbell Press', 'Dumbbell Incline Press', 'Incline DB Press'],
@@ -25,9 +27,15 @@ export const exerciseName = name => aliases.get(normalize(name)) ?? name.trim()
 
 const positiveWeight = weight => Number.isFinite(Number(weight)) && Number(weight) > 0
 
-export function lastRecordedWeight(sessions, name, beforeDate = '9999-12-31') {
+// A caller may pass an already scoped collection. Mixed history needs a gym.
+function scopedHistory(sessions, gym) {
+  if (gym) return sessions.filter(s => s.programId === gym)
+  return sessions.every(s => s.programId === sessions[0].programId) ? sessions : []
+}
+
+export function lastRecordedWeight(sessions, name, beforeDate = '9999-12-31', gym) {
   const id = exerciseId(name)
-  const ordered = sessions.filter(session => session.date < beforeDate).sort((a, b) => b.date.localeCompare(a.date))
+  const ordered = scopedHistory(sessions, gym).filter(session => session.date < beforeDate).sort((a, b) => b.date.localeCompare(a.date))
   for (const session of ordered) {
     const entry = Object.entries(session.weights || {}).find(([key, weight]) =>
       exerciseId(key) === id && positiveWeight(weight))
@@ -55,33 +63,39 @@ export function withWeight(weights = {}, name, weight) {
 }
 
 // A logged day's own weight, else the live working weight, else the last recorded one.
-export function workingWeight({ session, weights, sessions, name, date, legacyProgram = [] }) {
+export function workingWeight({ session, weights, sessions, name, date, legacyProgram = [], programId }) {
   const preferred = legacyProgram.flatMap(day => day.exercises.map(exercise => exercise.name))
-  return session?.weights?.[name] ?? storedWeight(weights, name, preferred)
-    ?? lastRecordedWeight(sessions, name, date)?.weight ?? null
+  if (session) return session.weights?.[name] ?? null
+  return storedWeight(weights, name, preferred) ?? lastRecordedWeight(sessions, name, date, programId)?.weight ?? null
 }
 
-export function workoutPRs(sessions, weights = {}) {
+export function workoutPRs(sessions, weights = {}, gym) {
   const best = new Map()
   const consider = (name, weight) => {
     const id = exerciseId(name)
     if (Number.isFinite(Number(weight)) && Number(weight) > (best.get(id)?.[1] ?? 0)) best.set(id, [exerciseName(name), Number(weight)])
   }
   Object.entries(weights).forEach(([name, weight]) => consider(name, weight))
-  sessions.forEach(session => Object.entries(session.weights || {}).forEach(([name, weight]) => consider(name, weight)))
+  scopedHistory(sessions, gym).forEach(session => Object.entries(session.weights || {}).forEach(([name, weight]) => consider(name, weight)))
   return [...best.values()].sort((a, b) => b[1] - a[1])
 }
 
-export const exercisePR = (sessions, name) =>
-  workoutPRs(sessions).find(([key]) => exerciseId(key) === exerciseId(name))?.[1] ?? 0
+export const exercisePR = (sessions, name, gym) =>
+  workoutPRs(sessions, {}, gym).find(([key]) => exerciseId(key) === exerciseId(name))?.[1] ?? 0
 
 export function loggedExercises(session, program, legacyProgram, day) {
+  if (session && !session.exercises && program[day]?.rotationDay != null) {
+    return Object.keys(session.weights ?? {}).map(name => ({name}))
+  }
   return session?.exercises ?? (session && !session.templateVersion ? legacyProgram[day]?.exercises : null) ?? program[day].exercises
 }
 
 export function exercisesForWorkout({ date, programId, day, program, legacyProgram, session, swaps }) {
   const exercises = loggedExercises(session, program, legacyProgram, day)
-  const substitutions = swaps[`${date}:${programId}:${day}`]
+  const suffix = program[day].rotationDay == null ? '' : program[day].templateVersion === 5 ? ':v5' : ':v4'
+  const substitutions = swaps[`${date}:${programId}:${day}${suffix}`]
+  if (!session && substitutions && suffix) return exercises.map((exercise, index) =>
+    substitutions[index] ? withSubstitution(exercise, substitutions[index]) : exercise)
   return session || !substitutions ? exercises : exercises.map((exercise, index) => ({
     ...exercise, name: substitutions[index] ?? exercise.name,
   }))

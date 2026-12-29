@@ -33,6 +33,7 @@ export function addTradingStock(saved, input, units, quote) {
   if (!Number.isFinite(value)) throw new Error('Position value is too large.')
   const recorded = {
     price: quote.price, priceDate: quote.fetchedAt,
+    ...(quote.instrumentType && {instrumentType: quote.instrumentType}),
     low52: quote.low52, high52: quote.high52,
   }
   if (ticker === 'MSFT') return {

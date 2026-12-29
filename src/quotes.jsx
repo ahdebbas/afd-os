@@ -22,9 +22,23 @@ const loadCache = () => {
 const isFresh = freshQuoteCache
 
 async function fetchQuote(symbol, { signal } = {}) {
-  const res = await fetch(apiUrl(`/yq/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`), { signal })
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  if (signal?.aborted) abort()
+  signal?.addEventListener('abort', abort, {once:true})
+  const timeout = setTimeout(abort, 10000)
+  let payload
+  try {
+  const res = await fetch(apiUrl(`/yq/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`), { signal: controller.signal })
   if (!res.ok) throw new Error(`${symbol}: HTTP ${res.status}`)
-  const payload = await res.json()
+  payload = await res.json()
+  } catch (error) {
+    if (controller.signal.aborted && !signal?.aborted) throw new Error('Quote request timed out. Try again.',{cause:error})
+    throw error
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', abort)
+  }
   const meta = payload.chart?.result?.[0]?.meta
   if (!meta) throw new Error(`${symbol}: ${payload.chart?.error?.description ?? 'Missing quote'}`)
   const price = meta.regularMarketPrice
@@ -32,8 +46,10 @@ async function fetchQuote(symbol, { signal } = {}) {
   const quote = {
     name: [meta.longName, meta.shortName].find(name => typeof name === 'string' && name.trim()) || symbol,
     price,
-    changePct: Number.isFinite(prev) && prev > 0 ? ((price / prev - 1) * 100) : 0,
+    changePct: Number.isFinite(prev) && prev > 0 ? ((price / prev - 1) * 100) : null,
+    marketAt: Number.isFinite(meta.regularMarketTime) ? new Date(meta.regularMarketTime*1000).toISOString() : null,
     currency: meta.currency,
+    instrumentType: meta.instrumentType,
     low52: Number.isFinite(meta.fiftyTwoWeekLow) && meta.fiftyTwoWeekLow > 0 ? meta.fiftyTwoWeekLow : null,
     high52: Number.isFinite(meta.fiftyTwoWeekHigh) && meta.fiftyTwoWeekHigh > 0 ? meta.fiftyTwoWeekHigh : null,
   }
@@ -78,7 +94,7 @@ export function QuotesProvider({ children }) {
           announce?.(`${next.errors.length} market quotes unavailable. Last known prices shown.`, 'var(--warn)')
         }
         const m = next.data.MSFT
-        if (!next.errors.length && m) announce?.(`MARKET SYNC · MSFT ${formatUsd(m.price, 2)}${m.changePct == null ? '' : ` ${m.changePct >= 0 ? '+' : ''}${m.changePct.toFixed(1)}%`}`, 'var(--acc-fin)')
+        if (!next.errors.length && m) announce?.(`MARKET SYNC · MSFT ${formatUsd(m.price, 2)}${m.changePct == null ? '' : ` ${m.changePct >= 0 ? '+' : ''}${m.changePct.toFixed(1)}%`}`, 'var(--acc-fin)', null, null, true)
       } catch (error) {
         console.error('Market sync failed:', error)
         announce?.('Market refresh failed. Last known prices shown.', 'var(--down)')
@@ -92,12 +108,18 @@ export function QuotesProvider({ children }) {
 
   useEffect(() => {
     symbolsRef.current = JSON.parse(symbolsKey)
-    const initial = setTimeout(() => {
+    const poll = () => {
+      if (document.visibilityState === 'hidden' || navigator.onLine===false) return
       if (!isFresh(loadCache(), Date.now(), symbolsRef.current)) refresh()
       else if (!inflight.current) setStatus('live')
-    }, 0)
-    const id = setInterval(refresh, QUOTE_REFRESH_MS)
+    }
+    const initial = setTimeout(poll,0)
+    const id = setInterval(poll,QUOTE_REFRESH_MS)
+    document.addEventListener('visibilitychange',poll)
+    window.addEventListener('online',poll)
     return () => {
+      document.removeEventListener('visibilitychange',poll)
+      window.removeEventListener('online',poll)
       clearTimeout(initial)
       clearInterval(id)
     }

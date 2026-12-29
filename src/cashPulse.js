@@ -54,6 +54,8 @@ export function reconcileCashPulse(value, now = new Date()) {
     ? source.commitments.filter(item => item && item.id).map(item => ({
         id: String(item.id),
         name: String(item.name || 'Commitment'),
+        ...(item.category && { category: item.category }),
+        ...(Array.isArray(item.versions) && { versions: item.versions }),
         amount: asAmount(item.amount),
         dueDay: asDueDay(item.dueDay),
         active: item.active !== false,
@@ -69,6 +71,7 @@ export function reconcileCashPulse(value, now = new Date()) {
     ? source.oneOffs.filter(item => item && item.id && item.dueDate).map(item => ({
         id: String(item.id),
         name: String(item.name || 'Planned payment'),
+        ...(item.category && { category: item.category }),
         amount: asAmount(item.amount),
         dueDate: String(item.dueDate),
         coveredAt: item.coveredAt || null,
@@ -82,6 +85,10 @@ export function reconcileCashPulse(value, now = new Date()) {
     commitments,
     oneOffs,
     coverage: source.coverage && typeof source.coverage === 'object' ? source.coverage : {},
+    ...(Array.isArray(source.journal) && { journal: source.journal }),
+    ...(Array.isArray(source.income) && { income: source.income }),
+    ...(source.allowance != null && { allowance: asAmount(source.allowance) }),
+    ...(source.scope === 'outside' && { scope: 'outside' }),
   }
   return JSON.stringify(source) === JSON.stringify(normalized) ? source : normalized
 }
@@ -116,6 +123,12 @@ export const activeInMonth = (commitment, month) => (!commitment.startMonth || c
   && (!commitment.endMonth || commitment.endMonth >= month)
   && !(commitment.pausedPeriods || []).some(period => month >= period.startMonth && (!period.endMonth || month <= period.endMonth))
 
+// Earlier due months keep the terms that were in force at the time.
+export function termsForMonth(rule, month) {
+  const terms = rule.versions?.find(version => month < version.until)
+  return terms ? { ...rule, ...terms } : rule
+}
+
 export function setCommitmentActive(commitment, active, now = new Date()) {
   if ((commitment.active !== false) === active) return { ...commitment, active }
   const periods = commitment.pausedPeriods || (commitment.active === false ? [{ startMonth: commitment.startMonth || monthKey(now), endMonth: null }] : [])
@@ -123,13 +136,6 @@ export function setCommitmentActive(commitment, active, now = new Date()) {
     ? periods.map(period => period.endMonth ? period : { ...period, endMonth: monthKey(addMonths(now, -1)) }).filter(period => period.endMonth >= period.startMonth)
     : [...periods, { startMonth: commitment.id ? monthKey(addMonths(now, 1)) : monthKey(now), endMonth: null }]
   return { ...commitment, active, pausedPeriods }
-}
-
-export function cashDueLabel(item, now = new Date()) {
-  if (item.covered) return 'Covered'
-  const today = `${monthKey(now)}-${String(now.getDate()).padStart(2, '0')}`
-  const date = new Date(`${item.dueDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return item.dueDate < today ? `Overdue · ${date}` : item.dueDate === today ? 'Due today' : `Due ${date}`
 }
 
 export function coveredThrough(state, commitmentId, now = new Date()) {
@@ -156,11 +162,13 @@ export function buildCashProjection(input, now = new Date(), monthCount = 3) {
   const buildMonth = month => {
     const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate()
     const recurring = state.commitments
+      .map(rule => termsForMonth(rule, month))
       .filter(commitment => activeInMonth(commitment, month) && commitment.amount > 0)
       .map(commitment => ({
         type: 'recurring',
         id: commitment.id,
         name: commitment.name,
+        category: commitment.category || 'Other',
         amount: commitment.amount,
         month,
         dueDay: Math.min(commitment.dueDay, lastDay),
@@ -173,6 +181,7 @@ export function buildCashProjection(input, now = new Date(), monthCount = 3) {
         type: 'one-off',
         id: item.id,
         name: item.name,
+        category: item.category || 'Other',
         amount: item.amount,
         month,
         dueDate: item.dueDate,
@@ -203,6 +212,7 @@ export function buildCashProjection(input, now = new Date(), monthCount = 3) {
     .sort((first, second) => first.dueDate.localeCompare(second.dueDate))
 
   const recurringMonthly = state.commitments
+    .map(rule => termsForMonth(rule, currentMonth))
     .filter(commitment => activeInMonth(commitment, currentMonth))
     .reduce((sum, commitment) => sum + commitment.amount, 0)
   const nextMonthsNeed = calendar.reduce((sum, month) => sum + month.needed, 0)

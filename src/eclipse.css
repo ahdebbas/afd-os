@@ -1,0 +1,120 @@
+.eclipse-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse 48vmax 41vmax at 50% 81%, #103c85, #06132e 48%, transparent 95%), #02050e;
+  transition: opacity 360ms ease-out;
+}
+.eclipse-launch[aria-hidden="true"] { opacity: 0; }
+.eclipse-launch::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  background-image:
+    radial-gradient(.8px at 18% 64%, #a3d3ff99, transparent),
+    radial-gradient(1px at 72% 29%, #fff9, transparent),
+    radial-gradient(1.2px at 34% 48%, #6facff99, transparent),
+    radial-gradient(.9px at 80% 13%, #a3d3ffaa, transparent);
+  background-size: 79px 113px, 131px 149px, 177px 211px, 109px 197px;
+  animation: eclipse-drift 12s ease-in-out infinite alternate;
+}
+.eclipse-brand {
+  position: absolute;
+  top: 46%;
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: center;
+  gap: .16em;
+  font-size: min(13vmax, 31vmin, 150px);
+  transition: transform 360ms ease-in;
+}
+.eclipse-launch[aria-hidden="true"] .eclipse-brand { transform: translateY(-54%) scale(1.09); }
+.eclipse-brand span {
+  font: 700 .26em/1.2 Arial, sans-serif;
+  letter-spacing: -.065em;
+  color: #e6efff;
+}
+.eclipse-mark {
+  position: relative;
+  width: 1em;
+  height: .76em;
+  transform: skewX(-18deg);
+  filter: drop-shadow(0 .035em .15em #4383ff66);
+}
+/* A5's three strokes, with their original widths, spacing and heights. */
+.eclipse-mark i {
+  position: absolute;
+  bottom: 0;
+  left: 12%;
+  width: 19.75%;
+  height: 48.39%;
+  border-radius: .12em;
+  background:
+    linear-gradient(90deg, #efffff, #368bff44 9%, transparent 22% 68%, #06297955 85%, #fff 100%),
+    linear-gradient(155deg, #84aeff, #fff 25%, #d9edff 38%, #699ffc 45%, #112960 49%, #3871cd 55%, #ecffff 63%, #85baff 76%, #1b418a);
+  background-size: 100% 100%, 100% 210%;
+  background-position: center, 50% 42%;
+  box-shadow: inset 0 0 0 .009em #e3f3ff, inset 0 .045em .04em #fff9, inset 0 -.04em .035em #469aff;
+  animation: eclipse-glint 2.2s ease-in-out infinite alternate;
+}
+.eclipse-mark i:nth-child(2) { left: 40.4%; height: 74.19%; animation-delay: -180ms; }
+.eclipse-mark i:nth-child(3) { left: 68.8%; height: 100%; animation-delay: -360ms; }
+
+.eclipse-globe {
+  position: absolute;
+  top: 74%;
+  width: 76vmax;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 28% 13% at 50% 0%, #eafaff 0%, #4899ff 8%, #1357db77 23%, transparent 72%),
+    radial-gradient(ellipse 55% 45% at 50% 51%, #01030b 69%, #04102d 86%, #0e2b6f 94%, #030817 100%);
+  box-shadow: inset 0 1px 2px white, inset 0 5px 10px #77bcff, inset 0 12px 36px #135bea, 0 -1px 4px #77bcff, 0 -9px 54px #136aff88;
+  animation: eclipse-rise 3s cubic-bezier(.26,.64,.38,1) infinite alternate;
+}
+.eclipse-globe::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 17% 1.4% at 50% 0%, white, #a1eaff80 47%, transparent);
+  box-shadow: inset 0 2px 3px #cdeaff;
+  animation: eclipse-reflection 2.6s ease-in-out infinite alternate;
+}
+.eclipse-globe::after {
+  content: "";
+  position: absolute;
+  inset: 1.3%;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 42% 23% at 28% 0%, #73c0ff55, transparent 64%);
+  box-shadow: inset 0 1px 1px #b5dfff66, inset 0 7px 18px #05081c99;
+}
+@keyframes eclipse-rise {
+  from { transform: translateY(3vmax) rotate(-19deg); }
+  to { transform: translateY(-8vmax) rotate(17deg); }
+}
+@keyframes eclipse-reflection {
+  from { transform: rotate(38deg); }
+  to { transform: rotate(-34deg); }
+}
+@keyframes eclipse-glint {
+  from { background-position: center, 50% 14%; }
+  to { background-position: center, 50% 89%; }
+}
+@keyframes eclipse-drift { to { transform: translateY(-4%); opacity: .6; } }
+@media (orientation: landscape) {
+  .eclipse-brand { top: 39%; font-size: min(22vh, 130px); }
+  .eclipse-globe { width: 90vw; }
+  @keyframes eclipse-rise {
+    from { transform: translateY(3vh) rotate(-19deg); }
+    to { transform: translateY(-5vh) rotate(17deg); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eclipse-launch, .eclipse-brand { transition: none; }
+  .eclipse-launch::before, .eclipse-mark i, .eclipse-globe, .eclipse-globe::before { animation: none; }
+}

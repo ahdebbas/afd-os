@@ -1,10 +1,8 @@
+import { nextRotationDay } from './workoutRotation.js'
 import { nextWorkoutIdx, sessionIdx } from './data.js'
 import { exerciseId } from './workoutHistory.js'
 
-export const WORKOUT_GYMS = [
-  { id: 'current', label: 'Qatar' },
-  { id: 'beirut', label: 'Beirut Workout' },
-]
+export { gyms as WORKOUT_GYMS } from './workoutRotation.js'
 
 // The Qatar split before the 4-day hypertrophy program. Sessions logged without an exercise
 // snapshot still resolve their exercises (and recorded weights) through it.
@@ -48,12 +46,6 @@ export const LEGACY_QATAR_PROGRAM = [
   ] },
 ]
 
-export const QATAR_CONFIG = {
-  name: '4-Day Hypertrophy Program',
-  objective: 'Build a fuller chest, more defined abs, broader shoulders and a stronger V-taper while maintaining leg development and growing the glutes.',
-  duration: '12 weeks before reassessment',
-}
-
 export const LEGACY_BEIRUT_PROGRAM = [
   { name: 'Beirut Day A — Chest & Quads', exercises: [
     { name: 'Barbell Squat', sets: '3×6–8' },
@@ -77,17 +69,6 @@ export const LEGACY_BEIRUT_PROGRAM = [
     { name: 'Cable Triceps Pushdown', sets: '2×10–15' },
   ] },
 ]
-
-export const BEIRUT_CONFIG = {
-  name: 'Beirut Workout',
-  location: 'Beirut',
-  goal: 'Muscle hypertrophy with emphasis on chest, shoulders, arms and glutes while reducing body fat',
-  frequency: '2 mandatory days per week, with an optional third day',
-  split: 'Full Body A / Full Body B / Optional Specialization C',
-  duration: 'Approximately 75–90 minutes for A and B',
-  intensity: '1–2 reps in reserve on compounds; 0–2 on isolations',
-  progression: 'Double progression: increase weight after all prescribed sets reach the upper rep target with good form.',
-}
 
 export const BEIRUT_PROGRAM = [
   { name: 'Beirut Day A — Chest, Quads & Shoulders', exercises: [
@@ -130,10 +111,11 @@ export function migrateBeirutProgram(legacy = LEGACY_BEIRUT_PROGRAM) {
   }))
 }
 
-export const sessionProgramId = session => session?.programId ?? 'current'
+export const sessionProgramId = session => session?.programId ?? 'unknown'
 export const sessionsForProgram = (sessions, programId) =>
   sessions.filter(session => sessionProgramId(session) === programId)
 export const nextProgramWorkoutIdx = (program, sessions, programId) => {
+  if (program[0]?.rotationDay === 0) return nextRotationDay(sessions)
   const mandatory = program.map((day, index) => ({ day, index })).filter(({ day }) => !day.optional)
   if (!mandatory.length) return 0
   const mandatorySessions = sessionsForProgram(sessions, programId).filter(session =>

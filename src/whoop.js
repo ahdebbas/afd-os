@@ -14,10 +14,22 @@ async function accessToken() {
 
 // Full-page redirect into the WHOOP consent flow.
 export async function connectWhoop() {
-  const t = await accessToken()
-  if (!t) return
-  const p = new URLSearchParams({ t, returnTo: window.location.origin })
-  window.location.href = `/api/whoop/login?${p}`
+  try {
+    const token = await accessToken()
+    if (!token) throw new Error('Sign-in required')
+    const response = await fetch(apiUrl('/api/whoop/login'), {
+      method: 'POST', credentials: 'same-origin', redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ returnTo: window.location.origin }),
+    })
+    if (!response.ok) throw new Error('Could not start WHOOP')
+    const url = new URL((await response.json()).url)
+    if (url.origin !== 'https://api.prod.whoop.com' || url.pathname !== '/oauth/oauth2/auth') throw new Error('Unexpected destination')
+    window.location.assign(url.href)
+  } catch {
+    window.alert('Could not start WHOOP. Check your connection and sign-in, then try again.')
+  }
 }
 
 // { connected, kcal, strain, yesterday, weeklyAvg, days } — kcal is calories
@@ -63,23 +75,20 @@ async function cachedGet(key, url) {
 
   c.inflight = (async () => {
     try {
-      const r = await fetch(url, { headers: { Authorization: `Bearer ${session.access_token}` } })
+      const r = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${session.access_token}` } })
       if (cacheUser !== user || whoopCache[key] !== c) return { connected: false }
       if (!r.ok) {
-        const body = await r.text().catch(() => '')
-        console.warn(`[whoop] ${url} failed`, r.status, body.slice(0, 300))
-        // Rate-limited / transient: prefer the last good payload over an error flash.
-        return c.data || { connected: false, error: true, status: r.status }
+        if (r.status === 401 || r.status === 403) c.data = null
+        return { connected: false, ...c.data, stale: true, error: true, status: r.status }
       }
-      const data = await r.json()
+      const data = { ...await r.json(), checkedAt: new Date().toISOString() }
       if (cacheUser !== user || whoopCache[key] !== c) return { connected: false }
       c.data = data
       c.ts = Date.now()
       return data
-    } catch (e) {
+    } catch {
       if (cacheUser !== user || whoopCache[key] !== c) return { connected: false }
-      console.warn(`[whoop] ${url} threw`, e?.message)
-      return c.data || { connected: false, error: true }
+      return { connected: false, ...c.data, stale: true, error: true }
     } finally {
       c.inflight = null
     }
@@ -87,15 +96,15 @@ async function cachedGet(key, url) {
   return c.inflight
 }
 
-export const fetchWhoopCalories = () => cachedGet('intraday', apiUrl('/api/whoop/intraday'))
+export const fetchWhoopCalories = () => cachedGet('intraday', apiUrl('/api/whoop/intraday?tz=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)))
 
 // { connected, cycles: [{ date, kcal, partial }] } — per-day total burn.
 export const fetchWhoopCycles = () => cachedGet('cycles', apiUrl('/api/whoop/cycles'))
 
 export async function disconnectWhoop() {
   const t = await accessToken()
-  if (!t) return
-  const response = await fetch(apiUrl('/api/whoop/disconnect'), { method: 'POST', headers: { Authorization: `Bearer ${t}` } })
+  if (!t) throw new Error('Sign-in required')
+  const response = await fetch(apiUrl('/api/whoop/disconnect'), { method: 'POST', signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${t}` } })
   if (!response.ok) throw new Error('Could not disconnect WHOOP')
   clearWhoopCache()
 }

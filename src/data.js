@@ -2,9 +2,6 @@
 
 export const TARGETS = { kcal: 1950, protein: 180, carbs: 170, fat: 54 }
 
-// Target daily energy deficit (kcal) used by WHOOP-adaptive intake guidance.
-export const DEFICIT_GOAL = 500
-
 export const FITNESS = {
   inbody: [],
   goal: { fatPct: 13.5 },
@@ -89,7 +86,7 @@ export const holdingSymbol = h => h.symbol ?? ETF_SYMBOL[h.ticker] ?? h.ticker
 // Live value of a Sarwa holding given the quotes map; falls back to the recorded value.
 export const holdingValue = (h, q) => {
   if (h.units != null && Number(h.units) === 0) return 0
-  const quote = q?.[holdingSymbol(h)]
+  const quote = !h.pendingSplit && q?.[holdingSymbol(h)]
   if (quote && h.units != null) return h.units * quote.price
   // Screenshot quantities are rounded; preserve its value until quantities change.
   if (h.recordedUnits > 0 && h.units != null) return h.value * h.units / h.recordedUnits

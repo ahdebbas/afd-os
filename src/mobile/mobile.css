@@ -1,0 +1,270 @@
+/* Mobile shell and its portalled forms. Keep desktop tokens independent. */
+html:not(.dark) :is(body:has(.mobile-app),.mobile-app.ink-ice,.dayline-dialog) {
+  --bg:#f1f5fa; --surface:#fff; --surface-2:#f3f6fb; --chip:#edf3fc;
+  --ink:#0a0d15; --ink-2:#475166; --ink-3:#54627a; --line:#dae1ed; --track:#e6ebf3;
+  --acc-os:#0754f6; --up:#007e71; --down:#c82f44;
+}
+body:has(.mobile-app), .mobile-app.ink-ice, html.dark .mobile-app.ink-ice {
+  --acc-food:var(--acc-os); --acc-cash:var(--acc-os); --acc-fit:var(--acc-os); --acc-fin:var(--acc-os);
+  --font-body:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --m-shadow:0 1px 3px #142e5310;
+  --m-blue:#0954fa; --m-sky:#a1dbff;
+  font-family:var(--font-body); color:var(--ink);
+}
+.mobile-app.ink-ice .screen-scroll:not(.today-screen-scroll){padding-top:0}
+.mobile-app.ink-ice .app-header {background:var(--bg);border:none;padding-bottom:4px}
+.mobile-app.ink-ice .island-idle,.mobile-app.ink-ice .island-shell{padding-inline:0}
+.mobile-app .dayline-brand strong{font-size:21px;letter-spacing:-.05em}
+.mobile-app.ink-ice .app-header :is(button[aria-label="Settings"],button[aria-label$="theme"]){border-radius:11px;box-shadow:var(--m-shadow);width:40px;height:40px}
+.mobile-app .app-header button svg{width:19px;height:19px;stroke-width:1.9}
+.mobile-app.ink-ice .mobile-dock-rail .dock-btn[aria-current=page]{background:none;border-color:transparent;color:var(--acc-os)}
+.mobile-app.ink-ice .mobile-dock-rail .dock-btn span{font:550 12px/1.2 var(--font-body);letter-spacing:0;text-transform:none}
+.mobile-app.ink-ice .mobile-dock-rail{border-color:var(--line)}
+.mobile-app.ink-ice :is(.module-layout,.hm,.food-workspace,.fitness-workspace,.fitness-support,.food-review,.m-investments) {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:13px;align-items:start;margin:0;
+}
+.mobile-app.ink-ice :is(.module-layout,.hm){max-width:660px;margin:auto;padding:7px 0 26px}
+.mobile-app.ink-ice :is(.module-layout,.food-workspace,.food-review,.fitness-workspace,.fitness-support,.m-investments)>*{margin-block:0;grid-column:1;grid-row:auto;min-width:0}
+.mobile-app .m-investments[hidden],.mobile-app [hidden]{display:none}
+.m-title,.m-row,.m-link,.m-picker,.m-menu button,.m-card h2,.m-summit>.m-row,.m-start,.m-icon,.m-gym,.m-measures summary,
+.mobile-app .module-layout :is(.cash-section-heading,.cash-calendar-head,.cash-one-offs,[aria-label="Trading"]) h2{
+  display:flex;align-items:center;gap:8px;min-width:0
+}
+.m-row,.m-title{justify-content:space-between}
+.m-row {font-size:14px;line-height:1.35}
+.m-wrap{flex-wrap:wrap}
+.m-title{padding:2px 2px 4px}
+.m-title>:first-child{flex:1;min-width:0}
+.mobile-app .m-title h1{font:790 clamp(29px,8cqi,38px)/1.1 var(--font-body);letter-spacing:-.045em;color:var(--ink)}
+.mobile-app .hm .m-title h1{font-size:clamp(23px,6.6cqi,34px)}
+.mobile-app .m-title p{margin-top:4px;font-size:14px;color:var(--ink-2);line-height:1.3}
+.m-title>button,.m-picker,.m-step>button,.m-step>input{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--m-shadow);height:44px;display:flex;align-items:center;justify-content:center}
+.m-title>button{width:44px;flex:none}
+.m-title svg,.m-card h2 svg,.m-icon svg,.mobile-app .module-layout h2 svg{width:20px;height:20px;stroke-width:2;flex-shrink:0}
+.m-picker{gap:0;font-weight:650;font-size:14px}
+.m-picker button{display:grid;place-items:center;min-height:42px;min-width:36px}
+.m-picker button:disabled,.m-step button:disabled{opacity:.35}
+.m-gym-select{position:relative}
+.m-gym-select select{appearance:none;padding:0 30px 0 12px;height:100%;background:transparent}
+.m-gym-select svg{pointer-events:none;position:absolute;right:8px;width:15px}
+.m-title>button.m-primary,.m-primary,.mobile-app .fitness-finish-primary,.mobile-app .workout-focus-actions .workout-complete-button {
+  color:white;background:var(--m-blue);border:0;border-radius:11px;font-weight:700
+}
+.m-menu button,.m-measures button,.m-measures summary{min-height:46px;width:100%;font-size:15px;font-weight:600;border-top:1px solid var(--line);text-align:left}
+.m-menu button svg{width:19px;color:var(--acc-os)}
+.m-menu p,.m-weigh p{font-size:14px;color:var(--ink-2)}
+.m-menu .m-week{margin:14px 0}
+.m-weigh,.m-weigh label{display:grid;gap:12px;min-width:0}
+.m-weigh input,.m-weigh button{padding:12px;border-radius:12px;min-width:0;width:100%}
+.m-weigh input{background:var(--field);border:1px solid var(--line);font-size:17px}
+.mobile-app.ink-ice :is(.m-card,.hm-hero,.hm-energy,.food-entry-panel,.food-presets,.food-logbook,.cash-page .panel,.cash-calendar,.finance-layout .panel,.workout-focus-body,.fitness-support>.panel){
+  padding:12px 14px;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:17px;box-shadow:var(--m-shadow);overflow-wrap:anywhere
+}
+.mobile-app.ink-ice :is(.m-card,.cash-section-heading,.cash-calendar-head,[aria-label="Trading"],.m-saved) h2,
+.mobile-app.ink-ice .ios-food #food-entry-title,.mobile-app.ink-ice .cash-commitments-title{
+  font:720 17px/1.25 var(--font-body);color:var(--ink);text-transform:none;letter-spacing:-.026em
+}
+.m-card>.m-row:first-child,.m-saved>.m-row{min-height:32px;margin:-6px 0 4px}
+.m-weight-link{display:flex;align-items:center;gap:6px;letter-spacing:inherit;min-height:40px;text-align:left}
+.mobile-app .m-weight-link svg:last-child{width:16px;color:var(--acc-os)}
+.mobile-app .ios-food #food-entry-title{display:flex;align-items:center;gap:8px}
+.m-link,.m-icon{min-height:40px;font:650 14px/1.3 var(--font-body);color:var(--acc-os);gap:3px}
+.m-icon{color:var(--ink);justify-content:center;width:36px}
+.m-link svg{width:16px;height:16px}
+.m-value{display:block;color:var(--ink);font:760 clamp(23px,7cqi,34px)/1.12 var(--font-body);letter-spacing:-.045em;overflow-wrap:anywhere}
+.m-card small,.m-note,.m-empty{display:block;color:var(--ink-2);font-size:12px;line-height:1.4;margin-top:4px}
+.m-empty{padding:14px 0 5px;font-size:14px}
+.m-card small.m-change{color:var(--up);font-weight:650;font-size:14px}
+.m-foot{display:flex;align-items:center;width:100%;border-top:1px solid var(--line);margin-top:8px;padding-top:5px;font-size:13px;min-height:35px}
+.m-foot .m-link{margin-block:-6px;font-size:13px}
+.m-card .m-balance{width:100%;min-height:40px;text-align:left}
+.m-balance span,.m-payment>b,.m-investments summary>b,.m-measures summary svg:last-child{margin-left:auto;text-align:right}
+.m-payment{text-align:left}
+.m-balance i,.m-key:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;background:var(--m-blue)}
+.m-key:before{margin-right:6px}
+.m-key:last-child:before,.m-balance+.m-balance i{background:var(--m-sky)}
+.m-bar{background:var(--track);border-radius:20px;overflow:hidden;margin-top:5px}
+.m-bar i{display:block;height:7px;background:var(--m-blue);border-radius:inherit}
+.m-bar.m-stack{margin:14px 0 8px;background:var(--m-sky)}
+.m-stack i{height:10px;border-radius:0}
+.m-nutrition{display:grid;grid-template-columns:33% 1fr;gap:14px;align-items:center;margin:0 0 8px}
+.m-nutrition>div+div{padding-left:14px;border-left:1px solid var(--line);display:grid;gap:10px}
+.m-macro b{text-transform:capitalize;font-weight:580}
+.m-macro .m-row{font-size:13px;gap:3px;flex-wrap:wrap}
+.m-macro:nth-child(2) i{background:#00a89f}
+.m-macro:nth-child(3) i{background:#ff8a17}
+.m-ring{position:relative;aspect-ratio:1;display:grid;align-content:center;text-align:center;max-width:144px;width:100%;justify-self:center}
+.m-ring svg{position:absolute;inset:0;fill:none;stroke-width:8;transform:rotate(-90deg)}
+.m-ring b{font-size:clamp(18px,6.4cqi,32px);line-height:1.1;letter-spacing:-.04em}
+.m-ring span{font-size:12px}
+.m-ranges{display:flex;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--surface);box-shadow:var(--m-shadow)}
+.m-ranges button{border-radius:7px;min-width:41px;min-height:32px;font:550 12px var(--font-body);color:var(--ink-2)}
+.m-ranges button[aria-pressed=true]{background:var(--chip);color:var(--acc-os);font-weight:700}
+.m-tabs button{flex:1;min-height:38px;font-size:15px}
+.m-tabs button[aria-pressed=true]{background:var(--m-blue);color:white}
+.m-chart{display:block;width:100%;max-height:188px;color:var(--acc-os);margin-top:11px}
+.m-chart text{font:11px var(--font-body);fill:var(--ink-2)}
+.m-summit{color:white;background:linear-gradient(90deg,#00133f99,transparent 72%),linear-gradient(0deg,#001238bb,transparent 50%),#032159 url(../assets/summit.webp) 82% 50%/cover;border-radius:17px;padding:12px 14px 10px;text-shadow:0 1px 4px #00113b99}
+.m-summit>.m-row:first-child{justify-content:flex-start;font-weight:640}
+.mobile-app .m-summit h2{font:760 clamp(26px,8cqi,38px)/1.1 var(--font-body);letter-spacing:-.045em;color:white;margin:4px 0 0;overflow-wrap:anywhere;text-align:left;max-width:82%}
+.m-summit h2 button{text-align:left;letter-spacing:inherit}
+.m-gym{font-size:14px;min-height:28px}
+.m-start{background:white;color:#0a101c;font:700 14px var(--font-body);border-radius:10px;padding:10px 13px;margin:3px 0 10px;min-height:40px;text-shadow:none}
+.m-week-end{padding-top:8px;border-top:1px solid #ffffff90;font-size:12px;gap:16px}
+.m-week{display:flex;justify-content:space-between;flex:1;list-style:none;font-weight:580;font-size:11px}
+.m-week li{display:grid;justify-items:center;gap:4px;min-width:0}
+.m-week span{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:17px;height:17px}
+.m-week [aria-current] span{outline:2px solid var(--acc-os);outline-offset:2px;border-color:transparent}
+.m-week span.filled{background:var(--m-blue);color:white;border:none}
+.m-summit .m-week [aria-current] span{outline-color:white}
+.m-summit .m-week span.filled{background:white;color:#00194c}
+/* Workout and progress */
+.mobile-app .fitness-console .workout-focus{padding:0;background:none;gap:13px;margin-bottom:13px}
+.mobile-app .m-focus-banner{padding:18px;display:flex;flex-direction:column;gap:8px;background-position:75% 28%}
+.mobile-app .m-focus-banner h2{margin:0}
+.mobile-app .m-focus-banner .workout-focus-count{order:1;color:#fff;font-size:14px}
+.mobile-app .m-focus-banner .workout-focus-progress{order:2;width:76%}
+.m-focus-banner .workout-focus-progress i{border:1px solid #ffffffba;background:#00235599;border-radius:8px}
+.m-focus-banner .workout-focus-progress i[data-state=done]{background:white}
+.mobile-app .workout-focus-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;--dayline-muted:var(--ink-2);--dayline-ink:var(--ink);--dayline-line:var(--control-line)}
+.mobile-app .workout-focus-label{color:var(--acc-os);font-size:14px;font-weight:650}
+.mobile-app .workout-focus-current .workout-exercise-swap{display:flex;justify-content:space-between;align-items:center;font:730 22px/1.2 var(--font-body);letter-spacing:-.03em;width:100%;color:var(--ink)}
+.mobile-app .workout-focus-current select.workout-exercise-swap{display:block;font-size:16px}
+.workout-focus-current .workout-exercise-history{display:none}
+.mobile-app .workout-focus-current p{font-size:15px;color:var(--ink);font-weight:600}
+.workout-focus-current p span{color:var(--ink-2);font-weight:450}
+.m-step{display:grid;grid-template-columns:50px 1fr 50px;gap:8px}
+.mobile-app .m-step :is(button,input){height:50px;width:100%;color:var(--ink);border:1px solid var(--line);background:var(--surface);font:740 24px var(--font-body);border-radius:12px;min-width:0}
+.mobile-app .m-step span{font-size:18px;color:var(--ink)}
+.mobile-app .workout-focus-actions button{font-size:16px;flex:1}
+.mobile-app .fitness-exercises .workout-exercise-row{padding:8px 0;align-items:center}
+.mobile-app .fitness-exercises .workout-exercise-row[data-next]{background:var(--chip);border-radius:10px}
+.mobile-app .fitness-exercises .workout-exercise-row .workout-exercise-target{width:auto;font-size:10px;max-width:60px}
+.mobile-app .fitness-exercises .workout-exercise-history{font-size:11px}
+.mobile-app .fitness-exercises .workout-exercise-swap{font-weight:600;font-size:14px}
+.m-composition{display:grid;grid-template-columns:40% 1fr;gap:14px;align-items:center;padding:12px 0 4px}
+.m-composition .m-ring small{border-top:1px solid var(--line);margin:5px auto 0;padding-top:3px}
+.m-composition .m-ring+div{border-left:1px solid var(--line);padding-left:12px}
+.m-composition .m-row{padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.m-measures summary{margin:12px 0 -8px;cursor:pointer}
+.m-measures[open] summary{margin-bottom:8px}
+.m-card>.m-week{margin:12px 4px}
+.m-card>.m-week span{width:24px;height:24px}
+/* Food */
+.mobile-app.ink-ice .food-workspace .food-entry-panel{display:block}
+
+.mobile-app .ios-food .food-entry-head{margin:0 0 10px;min-height:0}
+.mobile-app .ios-food .food-composer{display:flex;gap:6px;align-items:center;background:var(--surface-2);border:1px solid var(--line);padding:5px;border-radius:12px}
+.mobile-app .food-composer .food-composer-field{min-width:0;flex:1;background:none;border:0;padding:0 5px;font-size:16px}
+.mobile-app .food-composer .food-entry-upload,.mobile-app .food-composer .food-composer-send{width:40px;height:40px;display:grid;place-items:center;padding:0;min-width:40px;background:none;color:var(--ink);border:none}
+.mobile-app .food-composer .food-composer-send{color:white;background:var(--m-blue);opacity:1;border-radius:10px}
+.m-saved{border-top:1px solid var(--line);padding-top:8px}
+.m-plates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.m-plates button{min-width:0;text-align:left;align-self:start}
+.mobile-app .m-plates button>:first-child{width:100%;aspect-ratio:1.45;height:auto;border-radius:11px;display:grid;place-items:center}
+.m-plates button>span:last-child{display:flex;align-items:flex-start;justify-content:space-between;gap:3px;font-size:12px;font-weight:640;line-height:1.25;margin-top:6px;overflow-wrap:anywhere}
+.m-plates button>span:last-child svg{flex:none;background:var(--m-blue);color:white;padding:2px;border-radius:50%}
+.m-photo{display:block;background:url(../assets/plates.webp) var(--x) var(--y) no-repeat;background-size:300% auto;width:46px;height:46px;border-radius:10px;flex:none}
+.mobile-app.ink-ice .food-logbook .food-journal-entry{display:flex;align-items:center;padding:10px 0;gap:8px;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:none;box-shadow:none}
+.mobile-app .food-journal-content .m-meal-macros{font-size:12px;line-height:1.3;margin-top:3px}
+.mobile-app .food-journal-content h3{font-size:14px}
+.mobile-app .food-journal-content p{font-size:12px}
+.mobile-app .food-journal-entry .food-journal-actions{display:flex;gap:0}
+.mobile-app .food-journal-actions .food-delete{min-width:36px;width:36px;height:42px}
+.mobile-app .food-journal-content>div:first-child{gap:6px}
+.mobile-app .food-logbook .food-note{font-size:13px;margin-top:10px}
+/* Money */
+.m-row.m-note{display:flex}
+.mobile-app .m-investments .finance-total{font:700 16px var(--font-body);white-space:normal;overflow-wrap:anywhere}
+.mobile-app .finance-layout .m-investments details.m-card,.mobile-app .cash-page details.panel{padding-block:7px}
+.m-investments summary{cursor:pointer}
+.m-investments summary::-webkit-details-marker,.cash-one-offs summary::-webkit-details-marker{display:none}
+.m-investments summary>svg{width:17px}
+.m-investments details[open] summary>svg{transform:rotate(90deg)}
+.mobile-app.ink-ice .m-investments .m-card>.m-row:first-child{margin:0;min-height:44px}
+.mobile-app.ink-ice .m-investments .m-card>.panel{border:0;box-shadow:none;padding-inline:0}
+.mobile-app .finance-layout [aria-label="Trading"] [role=group]>div:first-child{align-items:center;gap:9px}
+.mobile-app .finance-layout [aria-label="Trading"] [role=group]>div:first-child>.min-w-0{flex:1}
+.mobile-app .finance-layout [aria-label="Trading"] [role=group]>div:first-child>.shrink-0{max-width:46%;flex-shrink:1;overflow-wrap:anywhere}
+.mobile-app .finance-layout [aria-label="Trading"] [role=group] p{font-family:var(--font-body);letter-spacing:0;font-size:13px}
+.mobile-app .finance-layout [aria-label="Trading"] [role=group] p:first-child{font-size:15px;font-weight:680}
+.mobile-app .finance-layout [aria-label="Trading"] [aria-label="Add stock"],.mobile-app .cash-page button[aria-label="Edit current cash"]{background:none;color:var(--acc-os);font-size:14px;font-weight:650;border:none;padding:0}
+.m-symbol{display:grid;place-items:center;width:31px;height:31px;flex:none;background:var(--chip);font-size:20px;font-weight:800;border-radius:9px;color:var(--acc-os)}
+.m-symbol[data-symbol=MSFT]{font-size:0;background:conic-gradient(#81bc06 25%,#ffba08 0 50%,#03a5ef 0 75%,#f35325 0);border-radius:1px;mask:linear-gradient(90deg,#000 47%,transparent 47% 53%,#000 53%),linear-gradient(#000 47%,transparent 47% 53%,#000 53%);mask-composite:intersect}
+.m-symbol[data-symbol=NVDA]{color:#579000;background:#ebf7db}
+
+.mobile-app .cash-page .cash-balance{font-size:clamp(24px,8cqi,38px);color:var(--ink);letter-spacing:-.04em}
+.mobile-app .cash-page .cash-overview>p{font:13px var(--font-body);letter-spacing:0;text-transform:none}
+.mobile-app .cash-page .cash-forecast-result{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mobile-app .cash-page .cash-forecast-result span{font:640 15px var(--font-body);color:var(--ink)}
+.mobile-app .cash-page .cash-forecast-result strong{font:720 19px var(--font-body);letter-spacing:-.03em;color:var(--acc-os)}
+.mobile-app .cash-page .cash-forecast-result strong.down{color:var(--down)}
+.mobile-app .cash-page .cash-balance-meter{height:12px;background:var(--m-sky)}
+.mobile-app .cash-page .cash-balance-meter i{background:var(--m-blue)}
+.mobile-app .cash-page .cash-one-offs summary{cursor:pointer;min-height:44px}
+.mobile-app .cash-page .cash-one-offs summary h2{font-size:17px;font-weight:720;letter-spacing:-.026em}
+.cash-one-offs[open] summary>svg{transform:rotate(180deg)}
+.mobile-app .cash-page .cash-month-tabs button[aria-selected=true]{background:var(--chip);color:var(--acc-os);border-color:var(--line)}
+.mobile-app .cash-page .cash-month-tabs button[aria-selected=true] :is(span,strong,small){color:var(--acc-os)}
+.mobile-app .cash-month-progress span{background:var(--m-blue)}
+@media(max-width:365px){
+  .mobile-app.ink-ice :is(.m-card,.food-entry-panel,.cash-page .panel,.cash-calendar,.finance-layout .panel,.workout-focus-body){padding-inline:11px}
+  .m-nutrition{gap:8px}.m-nutrition>div+div{padding-left:8px}
+  .m-composition{gap:8px;grid-template-columns:1fr}
+  .m-composition .m-ring+div{border:none;padding-left:0}
+  .m-week-end{gap:8px;font-size:11px}
+  .m-gym-select select{padding-left:8px}
+  .m-title>button{height:40px;width:40px}
+  .mobile-app .m-title h1{font-size:25px}
+  .m-title{gap:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .m-bar i,.m-ring circle{transition:width .3s ease,stroke-dasharray .3s ease}
+ .mobile-app button:active{transform:scale(.975)}
+}
+.mobile-app .m-card small.up{color:var(--up)}
+.mobile-app .m-card small.down{color:var(--down)}
+.mobile-app .m-investments [aria-label="Trading"]>[class*="mt-3"]>div[role="group"]{padding:0}
+.m-stock-detail summary{list-style:none;padding:10px 0;cursor:pointer}
+.m-stock{display:grid;grid-template-columns:30px 1fr auto 14px;align-items:center;gap:10px}
+.m-stock>span{display:grid;min-width:0;gap:3px;font-size:15px;line-height:1.23}
+.m-stock>span:nth-child(3){text-align:right}
+.m-stock small{font-size:13px;color:var(--ink-2)}
+.m-stock small.up{color:var(--up)}
+.m-stock small.down{color:var(--down)}
+.m-stock-detail[open]{padding-bottom:10px}
+.m-stock-detail[open] summary svg{transform:rotate(180deg)}
+.mobile-app .m-stock-detail .m-symbol{display:grid;place-items:center;font-size:19px}
+.mobile-app .m-stock-detail .m-symbol[data-symbol=MSFT]{font-size:0}
+.mobile-app .m-stock-detail .m-stock>span:nth-child(3) b{overflow-wrap:anywhere;max-width:31cqi}
+.mobile-app .m-summit h2 button{line-height:1.15;min-height:0}
+.mobile-app .m-summit .m-gym{min-height:30px}
+.mobile-app .m-summit .m-start{min-height:40px;margin-block:3px 10px}
+.mobile-app .fitness-exercises[data-compact=true] .workout-exercise-row{
+  grid-template-areas:"completion name weight";gap:4px;padding:3px 0;grid-template-columns:42px minmax(0,1fr) 70px
+}
+.mobile-app .fitness-exercises[data-compact=true] :is(.workout-exercise-history,.workout-exercise-target){display:none}
+.mobile-app .fitness-exercises[data-compact=true] .workout-exercise-toggle{transform:scale(.7)}
+.mobile-app .fitness-exercises[data-compact=true] .workout-exercise-complete{background:none}
+.mobile-app .fitness-exercises[data-compact=true] .workout-exercise-check{background:var(--m-blue);color:white}
+.mobile-app .fitness-exercises[data-compact=true] button.workout-weight{background:none;border:0;font-size:14px;font-weight:600;color:var(--ink)}
+.mobile-app .fitness-exercises[data-compact=true] .workout-exercise-complete .workout-exercise-swap{color:var(--ink-3)}
+.mobile-app .m-plates .m-photo{background-position:var(--x) calc(12% + var(--y) * .76)}
+@container plates (max-width:440px){.ios-food .food-preset-heading .m-photo{display:none}}
+.mobile-app .cash-page .cash-row-date{padding-block:4px;border-radius:7px;background:var(--surface-2);font-weight:650}
+.mobile-app .cash-page .cash-payment-row{align-items:center}
+.mobile-app .cash-page .cash-payment-row strong{font-size:14px}
+.mobile-app .cash-page .cash-month-tabs button{text-align:center;padding:7px 3px}
+.mobile-app .cash-page .cash-month-tabs button strong{font-size:14px}
+.mobile-app .cash-page .cash-month-tabs button span{font-size:14px;font-weight:680}
+.mobile-app .cash-month-progress{height:7px}
+.mobile-app .cash-overview .cash-forecast-breakdown summary{margin-top:2px;min-height:35px}
+.mobile-app .cash-page .cash-balance{white-space:normal;overflow-wrap:anywhere}
+
+.stock-mark{display:inline-grid;place-items:center;flex:none;background:white;border-radius:28%;box-shadow:inset 0 0 0 1px #091d4014;color:#24519b;font-weight:750}
+.stock-mark img,.stock-mark .m-symbol{width:65%;height:65%;object-fit:contain}
+.stock-mark img{width:76%;height:76%}
+.stock-stack,.stock-heading{display:flex;align-items:center;gap:10px}
+.stock-stack{gap:0;flex:none}
+.stock-stack .stock-mark{border-radius:50%;outline:2px solid var(--surface-2)}
+.stock-stack .stock-mark+.stock-mark{margin-left:-7px}

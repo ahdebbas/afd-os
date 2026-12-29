@@ -15,10 +15,7 @@ create table if not exists public.whoop_tokens (
 alter table public.whoop_tokens enable row level security;
 
 drop policy if exists "Users can read their own whoop tokens" on public.whoop_tokens;
-create policy "Users can read their own whoop tokens"
-  on public.whoop_tokens
-  for select
-  using (auth.uid() = user_id);
+-- The app reads provider data through the server. Tokens stay server-only.
 
 -- No insert/update/delete policies for normal users on purpose:
 -- all writes go through the server using the service-role key.

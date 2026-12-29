@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_HOME_STATE, HOME_STATE_KEY, parseHomeGoals, validHomeState } from './homeGoals.js'
+import { DEFAULT_HOME_STATE, HOME_STATE_KEY, applyGoalEdit, nutritionTargets, parseHomeGoals, targetsOn, validHomeState } from './homeGoals.js'
+import { TARGETS } from './data.js'
 import { bodyFatGoal, weeklyTrainingGoal, proteinGoal, cashBufferGoal, daylineLead, daylineWorkout, portfolioSignal, liquidCapital, homeNextAction } from './homeInsights.js'
 import { CLOUD_STATE_KEYS } from './cloudSync.js'
 import { fuelingFlag } from './whoopEnergy.js'
@@ -47,13 +48,48 @@ test('Home preferences validate and goal edits never treat missing targets as ze
   assert.ok(validHomeState(DEFAULT_HOME_STATE))
   assert.equal(validHomeState({ ...DEFAULT_HOME_STATE, mainGoal: 'unknown' }), false)
   assert.equal(validHomeState({ ...DEFAULT_HOME_STATE, goals: {} }), false)
+  assert.equal(validHomeState({ ...DEFAULT_HOME_STATE, goals: { ...DEFAULT_HOME_STATE.goals, carbs: 0 } }), false)
   const values = { fatPct: '13.5', weeklyWorkouts: '4', protein: '180', cashBuffer: '' }
   assert.equal(parseHomeGoals(values).goals.cashBuffer, null)
-  for (const [key, value] of [['fatPct', ''], ['fatPct', '41'], ['weeklyWorkouts', '1.5'], ['protein', '0'], ['cashBuffer', '-1']]) {
+  for (const [key, value] of [['fatPct', ''], ['fatPct', '41'], ['weeklyWorkouts', '1.5'], ['protein', '0'], ['cashBuffer', '-1'], ['carbs', '0'], ['carbs', '12.5'], ['fat', '1001']]) {
     assert.ok(parseHomeGoals({ ...values, [key]: value }).error)
   }
   assert.deepEqual(parseHomeGoals({ ...values, cashBuffer: '10000' }).goals, { fatPct: 13.5, weeklyWorkouts: 4, protein: 180, cashBuffer: 10000 })
+  const macros = parseHomeGoals({ ...values, kcal: '2180', carbs: ' ', fat: '70' }).goals
+  assert.equal(macros.carbs, null)
+  assert.equal(macros.fat, 70)
   assert.ok(CLOUD_STATE_KEYS.includes(HOME_STATE_KEY))
+})
+
+test('unset carbs and fat follow the calories left after protein, from the default split', () => {
+  assert.deepEqual(nutritionTargets(), TARGETS)
+  assert.deepEqual(nutritionTargets({ kcal: 2180, protein: 180 }), { kcal: 2180, protein: 180, carbs: 202, fat: 64 })
+  assert.deepEqual(nutritionTargets({ kcal: 1950, protein: 200 }), { kcal: 1950, protein: 200, carbs: 159, fat: 50 })
+  assert.deepEqual(nutritionTargets({ kcal: 600, protein: 180 }), { kcal: 600, protein: 180, carbs: 0, fat: 0 })
+  assert.deepEqual(nutritionTargets({ kcal: 2180, protein: 180, carbs: 150, fat: null }), { kcal: 2180, protein: 180, carbs: 150, fat: 64 })
+})
+
+test('day targets follow the goal edit in force and edits keep goals this build does not know', () => {
+  const home = { ...DEFAULT_HOME_STATE, goals: { ...DEFAULT_HOME_STATE.goals, kcal: 2180, carbs: 220, fat: null }, goalHistory: {
+    '0001-01-01': { kcal: 1950, protein: 180 },
+    '2026-10-01': { kcal: 2180, protein: 180 },
+    '2026-11-01': { kcal: 2180, protein: 180, carbs: 220, fat: null },
+  } }
+  assert.deepEqual(targetsOn(home, '2026-09-30'), TARGETS)
+  assert.deepEqual(targetsOn(home, '2026-10-15'), { kcal: 2180, protein: 180, carbs: 202, fat: 64 })
+  assert.deepEqual(targetsOn(home, '2026-11-01'), { kcal: 2180, protein: 180, carbs: 220, fat: 64 })
+  assert.deepEqual(targetsOn({ ...home, goalHistory: undefined }, '2026-11-02'), { kcal: 2180, protein: 180, carbs: 220, fat: 64 })
+
+  const previous = { ...DEFAULT_HOME_STATE, goals: { ...DEFAULT_HOME_STATE.goals, waterLitres: 3 } }
+  const edited = applyGoalEdit(previous, { fatPct: 12, weeklyWorkouts: 4, kcal: 2000, protein: 190, carbs: null, fat: 60, cashBuffer: null }, '2026-12-01')
+  assert.equal(edited.goals.waterLitres, 3)
+  assert.ok(validHomeState(edited))
+  assert.deepEqual(edited.goalHistory, {
+    '0001-01-01': { kcal: 1950, protein: 180 },
+    '2026-12-01': { kcal: 2000, protein: 190, carbs: null, fat: 60 },
+  })
+  assert.deepEqual(targetsOn(edited, '2026-11-30'), TARGETS)
+  assert.deepEqual(targetsOn(edited, '2026-12-01'), nutritionTargets(edited.goals))
 })
 
 test('body-fat orbit measures the gap closed from the first valid check-in, not current body-fat percentage', () => {

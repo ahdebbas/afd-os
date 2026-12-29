@@ -2,13 +2,15 @@ import { Beef, Droplets, Dumbbell, Flame, Landmark, Play, Wallet, Wheat } from '
 import { useClock, usePersistentState } from './hooks'
 import { useFood } from './store'
 import { useQuotes } from './quotes'
-import { FINANCE, TARGETS, propertyTotal, reconcileFinance, sarwaTotal, usd } from './data'
+import { FINANCE, propertyTotal, reconcileFinance, sarwaTotal, usd } from './data'
 import { useInbodyReadings } from './useInbodyReadings'
 import { useWorkoutPrograms } from './useWorkoutPrograms'
 import { nextProgramWorkoutIdx } from './workoutPrograms'
 import { DEFAULT_CASH_PULSE, buildCashProjection, formatCash } from './cashPulse'
-import { dateKey, isDateKey } from './dates'
+import { useMoneyPrivacy } from './mobile/Preferences'
+import { dateKey } from './dates'
 import { Gauge, Odometer } from './ui'
+import { isFreshCycle } from './whoopEnergy'
 import { WhoopEnergyPanel } from './whoopInsights'
 
 export default function TodayPulse({ onNavigate, whoop, cycles }) {
@@ -22,9 +24,9 @@ export default function TodayPulse({ onNavigate, whoop, cycles }) {
   const { program, programId } = useWorkoutPrograms()
   const [sessions] = usePersistentState('afd-sessions', [], Array.isArray)
   const [inbody] = useInbodyReadings()
-  const [, setFoodDay] = usePersistentState('afd-food-day', today, isDateKey)
+  const [hidden] = useMoneyPrivacy()
   const navigate = destination => {
-    if (destination === 'food') setFoodDay(today)
+    if (destination === 'food') window.dispatchEvent(new CustomEvent('afd-open-food'))
     if (destination === 'fitness') window.dispatchEvent(new CustomEvent('afd-open-fitness', { detail: { date: today } }))
     onNavigate(destination)
   }
@@ -42,9 +44,9 @@ export default function TodayPulse({ onNavigate, whoop, cycles }) {
     { label: 'Body fat', key: 'fatPct', unit: '%', lowerBetter: true },
   ].map(metric => ({ ...metric, value: latestBody[metric.key], delta: previousBody?.[metric.key] != null && latestBody[metric.key] != null ? latestBody[metric.key] - previousBody[metric.key] : null }))
   const projection = buildCashProjection(cash, now)
-  const money = amount => formatCash(amount, projection.state.currency)
+  const money = amount => hidden ? '••••' : formatCash(amount, projection.state.currency)
   const hasCash = Boolean(projection.state.cashAsOf)
-  const remaining = TARGETS.kcal - totals.kcal
+  const remaining = targets.kcal - totals.kcal
   const stock = quotes?.MSFT
   const msftValue = finance.msft.shares * (stock?.price ?? finance.msft.price)
   const fundValue = sarwaTotal(finance.sarwa, quotes)
@@ -58,22 +60,15 @@ export default function TodayPulse({ onNavigate, whoop, cycles }) {
   ]
   const macros = [
     { Icon: Beef, label: 'P', value: totals.protein, target: targets.protein, color: 'var(--acc-food)' },
-    { Icon: Wheat, label: 'C', value: totals.carbs, target: TARGETS.carbs, color: 'var(--warn)' },
-    { Icon: Droplets, label: 'F', value: totals.fat, target: TARGETS.fat, color: 'var(--acc-os)' },
+    { Icon: Wheat, label: 'C', value: totals.carbs, target: targets.carbs, color: 'var(--warn)' },
+    { Icon: Droplets, label: 'F', value: totals.fat, target: targets.fat, color: 'var(--acc-os)' },
   ]
-  const burnReady = whoop?.connected && whoop.kcal != null
+  const burnReady = isFreshCycle(whoop,now)
   const recentCycles = cycles?.connected ? [...(cycles.cycles || [])].sort((first, second) => first.date.localeCompare(second.date)).slice(-7) : []
-  const endOffset = recentCycles.at(-1)?.partial ? 0 : 1
-  const burnDays = recentCycles.map((cycle, index) => {
-    const date = new Date(now)
-    date.setDate(date.getDate() - (recentCycles.length - 1 - index) - endOffset)
-    const key = dateKey(date)
-    return { key, isToday: key === today, kcal: cycle.partial && burnReady ? Math.round(whoop.kcal) : cycle.kcal, label: date.toLocaleDateString('en-US', { weekday: 'narrow' }) }
+  const burnDays = recentCycles.map(cycle => {
+    const date = new Date(cycle.date+'T12:00:00')
+    return { key:cycle.date, isToday:cycle.date===today, kcal:cycle.partial ? (burnReady ? Math.round(whoop.kcal) : null) : cycle.kcal, label: date.toLocaleDateString('en-US',{weekday:'narrow'}) }
   })
-  if (burnReady && !burnDays.some(day => day.isToday)) {
-    burnDays.push({ key: today, isToday: true, kcal: Math.round(whoop.kcal), label: now.toLocaleDateString('en-US', { weekday: 'narrow' }) })
-    if (burnDays.length > 7) burnDays.shift()
-  }
   const maxBurn = Math.max(1, ...burnDays.map(day => day.kcal || 0))
 
   return (
@@ -87,7 +82,7 @@ export default function TodayPulse({ onNavigate, whoop, cycles }) {
           {burnDays.some(day => day.kcal != null) && <div className="today-burnchart">
             <div className="today-burnchart-head">
               <span className="today-micro-label">Burn · last 7 days</span>
-              <span className="today-burnchart-today"><Flame size={13} /><strong>{burnReady ? Math.round(whoop.kcal).toLocaleString() : '—'}</strong> kcal today</span>
+              <span className="today-burnchart-today"><Flame size={13} /><strong>{burnReady ? Math.round(whoop.kcal).toLocaleString() : '—'}</strong> kcal this cycle</span>
             </div>
             <div className="today-burnbars" aria-label="WHOOP burn history">{burnDays.map(day => <div key={day.key} className={`today-burnbar ${day.isToday ? 'on' : ''} ${day.kcal == null ? 'empty' : ''}`}>
               <span className="today-burnbar-val">{day.kcal == null ? '—' : day.kcal >= 1000 ? `${(day.kcal / 1000).toFixed(1)}k` : Math.round(day.kcal)}</span>
@@ -107,12 +102,12 @@ export default function TodayPulse({ onNavigate, whoop, cycles }) {
           </span>
         </button>
         <button onClick={() => navigate('finance')} aria-label="View holdings" className="today-card today-brief-card today-finance-brief today-tile-int" style={{ '--acc': 'var(--acc-fin)' }}>
-          <div className="today-market-head"><span className="today-eyebrow">Net worth</span></div>
+          <div className="today-market-head"><span className="today-eyebrow">Tracked assets</span></div>
           <span className="today-brief-row">
             <span className="today-icon-well"><Wallet size={16} strokeWidth={2.2} /></span>
-            <span className="today-brief-copy"><span className="today-net-headline"><span className="today-brief-main">{usd(total)}</span>{stock && <span className={`today-net-delta ${stock.changePct >= 0 ? 'up' : 'down'}`}>MSFT {stock.changePct >= 0 ? '+' : ''}{stock.changePct.toFixed(2)}%</span>}</span></span>
+            <span className="today-brief-copy"><span className="today-net-headline"><span className="today-brief-main">{hidden ? '••••' : usd(total)}</span>{!hidden && Number.isFinite(stock?.changePct) && <span className={`today-net-delta ${stock.changePct >= 0 ? 'up' : 'down'}`}>MSFT {stock.changePct >= 0 ? '+' : ''}{stock.changePct.toFixed(2)}%</span>}</span></span>
           </span>
-          <span className="today-finance-grid">{holdings.map(holding => <span key={holding.name} className="today-finance-mini" style={{ '--asset-tone': holding.color }}>
+          <span className="today-finance-grid">{!hidden && holdings.map(holding => <span key={holding.name} className="today-finance-mini" style={{ '--asset-tone': holding.color }}>
             <span className="today-finance-label"><i />{holding.name}</span><strong>{usd(holding.value)}</strong><span className="today-finance-share">{total > 0 ? Math.round(holding.value / total * 100) : 0}% of total</span>
           </span>)}</span>
         </button>
@@ -121,7 +116,7 @@ export default function TodayPulse({ onNavigate, whoop, cycles }) {
       <button onClick={() => navigate('food')} aria-label="Log food for today" className="today-card today-fuel-hero today-fuel-bottom today-tile-int w-full text-left" style={{ '--acc': 'var(--acc-food)' }}>
         <div className="today-fuel-kicker"><span className="today-eyebrow">Fuel</span><span>{entries.length ? 'Based on logged food' : 'Intake unknown'}</span></div>
         <div className="today-fuel-hero-body">
-          <div className="today-fuel-gauge"><Gauge pct={totals.kcal / TARGETS.kcal} size={152} stroke={15} color={remaining < 0 ? 'var(--down)' : 'var(--acc-food)'} label="Calorie target progress">
+          <div className="today-fuel-gauge"><Gauge pct={totals.kcal / targets.kcal} size={152} stroke={15} color={remaining < 0 ? 'var(--down)' : 'var(--acc-food)'} label="Calorie target progress">
             {entries.length ? <Odometer value={Math.abs(remaining)} className="display today-fuel-left" /> : <span className="display today-fuel-left">—</span>}
             <span className="today-fuel-label">{entries.length ? remaining < 0 ? 'Kcal above target' : 'Kcal left' : 'Not logged'}</span>
           </Gauge></div>

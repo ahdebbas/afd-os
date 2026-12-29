@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import { buildMonthlyWorkoutRecap } from './monthlyWorkoutRecap.js'
 import { dateKey } from './dates.js'
 
-test('recap combines session totals and progression for shared exercises across programs', () => {
+test('recap combines session totals but separates gym progression and excludes unknown locations', () => {
   const sessions = [
     { date: '2026-09-30', name: 'Chest', weights: { 'Chest Press Machine': 30 } },
     { date: '2026-09-30', programId: 'beirut', name: 'Beirut A', weights: { 'Chest Press Machine': 70 } },
-    { date: '2026-10-01', name: 'Chest', weights: { 'Chest Press Machine': 35 } },
+    { date: '2026-10-01', name: 'Chest', weights: { 'Chest Press Machine': 135 } },
     { date: '2026-10-02', programId: 'beirut', name: 'Beirut A', weights: { 'Chest Press Machine': 75 } },
   ]
   const recap = buildMonthlyWorkoutRecap({ sessions, now: new Date(2026, 9, 3) })
   assert.equal(recap.sessionsCount, 2)
   assert.deepEqual(recap.topGains, [
-    { exercise: 'Machine Chest Press', delta: 5 },
+    { exercise: 'Chest Press Machine', gym:'Beirut', delta: 5 },
   ])
 })
 

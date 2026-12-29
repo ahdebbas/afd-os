@@ -25,16 +25,17 @@ export default function Today(props) {
   const [whoop, setWhoop] = useState(null)
   const [cycles, setCycles] = useState(null)
   useEffect(() => {
+    if (props.active === false) return
     let alive = true
     const load = async () => {
-      const [result, history] = await Promise.all([fetchWhoopCalories(), fetchWhoopCycles()])
+      const [result, history] = await Promise.all([fetchWhoopCalories(), home.view==='classic' ? fetchWhoopCycles() : null])
       if (alive) { setWhoop(result); setCycles(history) }
     }
     const refresh = () => { if (document.visibilityState === 'visible') void load() }
-    void load()
+    refresh()
     const timer = setInterval(refresh, WHOOP_POLL_MS)
     document.addEventListener('visibilitychange', refresh)
     return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
-  }, [])
+  }, [props.active, home.view])
   return home.view === 'classic' ? <OriginalToday {...props} whoop={whoop} cycles={cycles} /> : <TrajectoryHome {...props} whoop={whoop} />
 }

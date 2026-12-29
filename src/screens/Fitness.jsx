@@ -1,680 +1,496 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Trophy, TriangleAlert, Flame, Beef, Zap, Check, Plus, ArrowRight, ChevronDown } from 'lucide-react'
-import { FITNESS, sessionIdx } from '../data'
-import { useWorkoutPrograms } from '../useWorkoutPrograms'
-import { useInbodyReadings } from '../useInbodyReadings'
-import { nextProgramWorkoutIdx, sessionProgramId } from '../workoutPrograms'
-import WorkoutGymSelector from '../WorkoutGymSelector'
-import WorkoutExerciseName from '../WorkoutExerciseName'
-import WorkoutProgramGuide from '../WorkoutProgramGuide'
-import WorkoutFocus from '../WorkoutFocus'
-import { useWorkoutExercises, useWorkoutProgress } from '../useWorkoutExercises'
-import { checkedExercises, exerciseId, exerciseName, exercisePR, storedWeight, withWeight, workingWeight, workoutPRs, workoutProgressKey, workoutSnapshot } from '../workoutHistory'
-import { Gauge, Label, DayStrip, TrendChart } from '../ui'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { Activity, Check, ChevronDown, Clock, Dumbbell, HeartPulse, MapPin, Plus, Scale as ScaleIcon, ShieldCheck } from 'lucide-react'
+import { motionEnabled } from '../mobile/motion'
+import { useCurrentDaySelection, usePersistentState, useSaveStatus } from '../hooks'
 import { useOs } from '../os'
-import { revealScreenSection, useCurrentDaySelection, usePersistentState } from '../hooks'
-import { dateKey, todayKey } from '../dates'
-import { fetchWhoopCalories, fetchWhoopCycles, WHOOP_POLL_MS } from '../whoop'
-import { useFood } from '../store'
-import { WhoopEnergyPanel } from '../whoopInsights'
-import { netEnergyData } from '../whoopEnergy'
-import { buildMonthlyWorkoutRecap } from '../monthlyWorkoutRecap'
 import { useHomeGoals } from '../useHomeGoals'
-import { bodyFatGoal, weeklyTrainingGoal } from '../homeInsights'
+import { useInbodyReadings } from '../useInbodyReadings'
+import WorkoutCalendar from '../WorkoutCalendar.jsx'
+import Block from '../WorkoutBlock'
+import { movement } from '../hypertrophy'
+import { useWorkoutPrograms } from '../useWorkoutPrograms'
+import { useWorkoutSwaps } from '../useWorkoutExercises'
+import { useFood } from '../store'
+import { nextProgramWorkoutIdx, WORKOUT_GYMS } from '../workoutPrograms'
+import { actualId, gymLabel as gymName, withSubstitution, canConfirmMachine } from '../workoutRotation'
+import WorkoutGymSelector from '../WorkoutGymSelector'
+import { allowedExercise, confirmedSets, createDraft, defaultConvention, forMove, formatClock, matchingHistory, previousSetLabel, prescription, selectExercise, sessionSnapshot, validDraft } from '../workoutSession'
+import { weeklyTrainingGoal } from '../homeInsights'
+import { WeighIn } from '../mobile/Widgets'
+import { fetchWhoopCalories, WHOOP_POLL_MS } from '../whoop'
+import { WhoopEnergyPanel } from '../whoopInsights'
+import WorkoutLive from '../WorkoutLive'
+import WorkoutReview, { SessionList } from '../WorkoutReview'
+import { InbodyEditor, ScaleCount, WorkoutBody } from '../WorkoutBody'
+import { MovementSettings, StationForm } from '../WorkoutPlan'
+import { Line, Popup } from '../WorkoutKit'
 
-const METRICS = [
-  { key: 'weight', label: 'Weight', unit: 'kg' },
-  { key: 'smm', label: 'Muscle', unit: 'kg' },
-  { key: 'fatMass', label: 'Fat mass', unit: 'kg' },
-  { key: 'fatPct', label: 'Body fat', unit: '%' },
-]
-const shortDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const longDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-
-/** Inline-editable weight cell: tap to type, commits on blur/Enter. */
-function WeightCell({ weight, flash, onCommit }) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (editing) { ref.current?.focus(); ref.current?.select() }
-  }, [editing])
-
-  const start = () => { setDraft(weight != null ? String(weight) : ''); setEditing(true) }
-  const commit = () => {
-    setEditing(false)
-    const n = parseFloat(draft)
-    onCommit(Number.isFinite(n) && n > 0 ? n : null)
-  }
-
-  if (editing) {
-    return (
-      <input ref={ref} value={draft} type="number" inputMode="decimal" min="0" step="2.5"
-        onChange={e => setDraft(e.target.value)} onBlur={commit}
-        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false) }}
-        aria-label="Weight in kilograms"
-        className="workout-weight field rounded-lg w-[66px] px-2 py-1.5 text-center mono text-[12px] outline-none" />
-    )
-  }
-  return (
-    <button onClick={start}
-      aria-label={weight != null ? `Edit weight, ${weight} kilograms` : 'Add weight'}
-      className={`workout-weight press rounded-lg px-2.5 py-1.5 mono text-[12px] w-[66px] text-center ${weight != null ? 'acc-chip font-semibold' : 'chip t3'} ${flash ? 'pr-flash' : ''}`}>
-      {weight != null ? weight : 'Add'}<span className="text-[9px] t3 ml-0.5">kg</span>
-    </button>
-  )
+const tabs = ['workout','progress','program']
+const validPreferences = value => value && typeof value === 'object' && !Array.isArray(value)
+const validLive = value => value == null || validDraft(value)
+const empty = []
+const modalNames = {
+  missed:'Log past workout', removeMissed:'Undo workout log?',
+  gym:'Workout gym', constraints:'Movement settings', edit:'Edit template', add:'Add exercise',
+  inbody:'Add InBody scan', whoop:'WHOOP', plan:'Session plan', undo:'Undo workout?',
 }
 
-function ExerciseRow({ exercise, index, weight, flash, completed, next, date, onToggle, onCommit, sessions, catalog, onSwap }) {
-  return (
-    <div data-next={next || undefined} className={`workout-exercise-row flex justify-between items-start gap-2 py-2.5 ${index > 0 ? 'hairline-t' : ''} ${completed ? 'workout-exercise-complete' : ''}`}>
-      <span className="workout-exercise-identity text-sm t1 font-medium flex items-start gap-2.5 min-w-0 flex-1 pr-1">
-        <button onClick={onToggle} aria-pressed={completed}
-          aria-label={`${completed ? 'Mark incomplete' : 'Mark complete'}: ${exercise.name}`}
-          className={`press workout-exercise-toggle grid place-items-center w-6 h-6 rounded-full flex-shrink-0 ${completed ? 'workout-exercise-check' : 'workout-exercise-pending'}`}>
-          {completed
-            ? <Check size={13} strokeWidth={3} aria-hidden="true" />
-            : <span className="mono text-[9px]">{String(index + 1).padStart(2, '0')}</span>}
-        </button>
-        <WorkoutExerciseName exercise={exercise} sessions={sessions} date={date} catalog={catalog} onSwap={onSwap} />
-      </span>
-      <div className="workout-exercise-prescription flex items-center justify-end gap-2 flex-shrink-0">
-        <span className={`workout-exercise-target mono text-[10px] t2 w-20 text-right pt-1.5 ${completed ? 'workout-exercise-target-complete' : ''}`}>
-          {exercise.sets}{exercise.perLeg ? ' /leg' : ''}
-          {exercise.rest != null && <span className="block text-[9px] t3">{exercise.rest}s rest</span>}
-        </span>
-        <WeightCell weight={weight} flash={flash} onCommit={onCommit} />
-      </div>
-    </div>
-  )
-}
-
-export default function Fitness() {
-  const os = useOs()
-  const { injuries } = FITNESS
-  const [{ goals: goal }] = useHomeGoals()
-  const [sessions, setSessions] = usePersistentState('afd-sessions', [], Array.isArray)
-  const [selDate, setSelDate, today] = useCurrentDaySelection()
-  const selSession = sessions.find(s => s.date === selDate)
-  const { program, legacyProgram, exerciseCatalog, setProgram, weights, allWeights, setWeights, programId, activeProgramId, setActiveProgramId } =
-    useWorkoutPrograms(selSession ? sessionProgramId(selSession) : undefined)
-  const [exerciseProgress, setExerciseProgress] = useWorkoutProgress()
-  const [inbody, setInbody] = useInbodyReadings()
-  const [flashPR, setFlashPR] = useState(null)
-  const [exForm, setExForm] = useState({ open: false, name: '', sets: '' })
-  const [metric, setMetric] = useState('weight')
-  const [monthExpanded, setMonthExpanded] = useState(false)
-  const [inForm, setInForm] = useState({ open: false, date: '', weight: '', smm: '', fatMass: '', fatPct: '' })
-  const [selection, setSelection] = useState(null)
-  const screenRef = useRef(null)
-  const inbodyRef = useRef(null)
-  const workoutRef = useRef(null)
-
-  useEffect(() => {
-    let frame
-    const onOpen = event => {
-      const { date = todayKey(), section, workout } = event.detail ?? {}
-      setSelDate(date)
-      setSelection(workout ? { ...workout, date } : null)
-      if (section === 'inbody') {
-        setInForm(form => form.open ? form : { open: true, date, weight: '', smm: '', fatMass: '', fatPct: '' })
-      }
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        if (section === 'inbody') revealScreenSection(inbodyRef.current)
-        else if (section === 'workout') revealScreenSection(workoutRef.current)
-        else screenRef.current?.closest('.screen-scroll')?.scrollTo({ top: 0 })
-      })
-    }
-    window.addEventListener('afd-open-fitness', onOpen)
-    return () => { window.removeEventListener('afd-open-fitness', onOpen); cancelAnimationFrame(frame) }
-  }, [setSelDate])
-
-  // WHOOP burn + intraday pacing (today only). Null until loaded.
+function WhoopDetail() {
+  const { totals } = useFood()
   const [whoop, setWhoop] = useState(null)
-  const [cycles, setCycles] = useState(null)
-  const { logs: foodLogs } = useFood()
-  const refreshWhoop = async () => {
-    const [burn, history] = await Promise.all([fetchWhoopCalories(), fetchWhoopCycles()])
-    setWhoop(burn)
-    setCycles(history)
-  }
   useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') void refreshWhoop()
+    let current = true
+    const load = async () => {
+      if (document.hidden) return
+      const result = await fetchWhoopCalories().catch(() => ({ connected:false, error:true }))
+      if (current) setWhoop(result)
     }
-
-    void Promise.resolve().then(() => refreshWhoop())
-    const id = setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshWhoop()
-    }, WHOOP_POLL_MS)
-    window.addEventListener('focus', onVisibility)
-    document.addEventListener('visibilitychange', onVisibility)
-
-    return () => {
-      clearInterval(id)
-      window.removeEventListener('focus', onVisibility)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
+    void load()
+    const ticker = setInterval(load, WHOOP_POLL_MS)
+    document.addEventListener('visibilitychange',load)
+    return () => { current = false; clearInterval(ticker); document.removeEventListener('visibilitychange',load) }
   }, [])
+  return <WhoopEnergyPanel whoop={whoop} eaten={totals.kcal} protein={totals.protein}/>
+}
 
-  const isToday = selDate === today
-  const idxOf = s => sessionIdx(s, program)
-
-  const done = !!selSession
-
-  const suggested = nextProgramWorkoutIdx(program, isToday ? sessions.filter(session => session.date <= today) : sessions, programId)
-  const activeIdx = selSession ? Math.max(0, Math.min(program.length - 1, idxOf(selSession))) : suggested
-
-  // Most recent logged weight per exercise across all sessions (oldest→newest so newer wins).
-  // Effective weight in a cell: the selected day's snapshot, else current value, else last logged, else seed.
-  const effWeight = name => workingWeight({ session: selSession, weights, sessions, name, date: selDate, legacyProgram })
-
-  // Selected rotation day follows the suggestion / logged session, but a manual tap sticks.
-  const day = !selSession && selection?.date === selDate && selection.programId === programId && selection.activeIdx === activeIdx
-    ? selection.day : activeIdx
-  const setDay = day => setSelection({ date: selDate, programId, activeIdx, day })
-  const { exercises, swapExercise } = useWorkoutExercises({
-    date: selDate, programId, day, program, legacyProgram, session: selSession, setSessions,
-  })
-
-  const progressKey = workoutProgressKey(selDate, program[day].name)
-  const completedExercises = checkedExercises(exerciseProgress, progressKey)
-  const nextExercise = exercises.find(exercise => !completedExercises.includes(exercise.name))
-  const toggleExercise = name => setExerciseProgress(prev => {
-    const current = checkedExercises(prev, progressKey)
-    const next = current.includes(name) ? current.filter(item => item !== name) : [...current, name]
-    return { ...prev, [progressKey]: next }
-  })
-
-  // Best weight per exercise across current values + every logged snapshot.
-  const bestFor = name => {
-    return Math.max(storedWeight(weights, name) ?? 0, exercisePR(sessions, name))
-  }
-
-  const prs = workoutPRs(sessions, allWeights).slice(0, 6)
-
-  const monthlyRecap = useMemo(() => buildMonthlyWorkoutRecap({ sessions, inbody, weeklyTarget: goal.weeklyWorkouts, now: new Date(`${today}T12:00:00`) }), [sessions, inbody, goal.weeklyWorkouts, today])
-
-  const setGlobalWeight = (name, val) => setWeights(prev => withWeight(prev, name, val))
-
-  const setWeight = (name, val) => {
-    const prevBest = bestFor(name)
-    if (selSession) {
-      // Editing a logged day updates that day's snapshot.
-      setSessions(prev => prev.map(s => {
-        if (s.date !== selDate) return s
-        const w = { ...(s.weights || {}) }
-        if (val == null) delete w[name]
-        else w[name] = val
-        return { ...s, weights: w }
-      }))
-      if (isToday) setGlobalWeight(name, val) // keep the live working weight in sync
-    } else {
-      setGlobalWeight(name, val)
+function useRestReminder(draft, save, announce) {
+  const deadline = draft?.restUntil
+  useEffect(() => {
+    if (!deadline) return
+    let timer
+    const check = () => {
+      clearTimeout(timer)
+      if (document.hidden) return
+      const remaining = deadline - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(check, remaining)
+        return
+      }
+      let claimed = false
+      const saved = save(current => {
+        if (current?.restUntil !== deadline) return current
+        claimed = true
+        return { ...current, restUntil:null }
+      })
+      if (claimed && saved) announce('Rest complete', 'var(--acc-fit)')
     }
-    if (val != null && val > prevBest) {
-      setFlashPR(name)
-      setTimeout(() => setFlashPR(f => (f === name ? null : f)), 1200)
-    }
-  }
+    timer = setTimeout(check, Math.max(0,deadline-Date.now()))
+    document.addEventListener('visibilitychange',check)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange',check) }
+  }, [deadline, save, announce])
+}
 
-  const toggleDone = () => {
-    if (done) {
-      setSessions(prev => prev.filter(s => s.date !== selDate))
-    } else {
-      const snap = workoutSnapshot(exercises, effWeight)
-      setSessions(prev => [...prev, { date: selDate, programId, idx: day, name: program[day].name, ...snap }])
-      os?.announce(`SESSION LOGGED · ${program[day].name}`, 'var(--acc-fit)')
-    }
+export default function Fitness({ active = true, onNavigate }) {
+  const { announce } = useOs()
+  const [{ goals }] = useHomeGoals()
+  const [all, saveSessions] = usePersistentState('afd-sessions', empty, Array.isArray)
+  const [pending, saveDraft] = usePersistentState('afd-live-workout', null, validLive)
+  const [settings, setSettings] = usePersistentState('afd-training-preferences', {}, validPreferences)
+  const { failed, retry, conflicts } = useSaveStatus()
+  const [inbody] = useInbodyReadings()
+  const [swaps, saveSwaps] = useWorkoutSwaps()
+  const [date,setDate,today] = useCurrentDaySelection()
+  const [selection, select] = useState(null)
+  const [monthly, setMonthly] = useState(false)
+  const [stack, setStack] = useState([{page:'workout'}])
+  const [sheet, open] = useState(null)
+  const [edit, setEdit] = useState(null)
+  const [focused, focus] = useState(false)
+  const [expandedSession, setExpandedSession] = useState(null)
+  const [lastFinish, setLastFinish] = useState(null)
+  const [missed, setMissed] = useState(null)
+  const root = useRef(null)
+  const workoutTitle = useRef(null)
+  const current = stack.at(-1)
+  const { page } = current
+  const body = ['progress','scans','month','volume','history'].includes(page)
+  const sessions = all.filter(s => s.date <= today).sort((a,b) => b.date.localeCompare(a.date))
+  const failedLog = failed.includes('afd-sessions')
+  const saved = pending && !failedLog && sessions.find(s => s.id === pending.id)
+  const draft = saved ? null : pending
+  const live = !!(active && focused && draft)
+  const { program, programId, activeProgramId, setActiveProgramId, setProgram } = useWorkoutPrograms(draft?.programId)
+  const preferences = settings[programId] ?? {}
+  const patch = values => setSettings(old => ({ ...old, [programId]: { ...old[programId], ...values } }))
+  const gym = gymName(programId)
+  const training = weeklyTrainingGoal(sessions, goals.weeklyWorkouts, new Date(today+'T12:00:00'))
+  const suggested = forDate => nextProgramWorkoutIdx(program, sessions.filter(s => s.date <= forDate), programId)
+  const idx = selection?.date === date && selection.idx != null ? selection.idx : suggested(date)
+  const plan = program[idx] ?? program[0]
+  const selected = (selection?.sessionId && sessions.find(s => s.date === date && s.id === selection.sessionId))
+    || sessions.find(s => s.date === date)
+  const moves = [...new Map(program.flatMap(p => p.exercises).map(e => [actualId(e), e])).values()]
+  const rotationKey = (forDate, day) => [forDate, programId, day, 'v5'].join(':')
+  const prepare = (exercise, i, forDate, day) => {
+    const replacement = swaps[rotationKey(forDate, day)]?.[i]
+    const e = replacement && replacement !== exercise.name ? withSubstitution(exercise, replacement) : exercise
+    const setup = preferences.stations?.[e.name]
+    const configured = { ...e, ...(replacement && replacement !== exercise.name ? movement(replacement) : null), slotId:exercise.slotId, exerciseId:actualId(e), convention:e.convention ?? defaultConvention(e.name) }
+    if (setup && !Object.hasOwn(e,'station')) return { ...configured, ...setup, plannedKg:null }
+    return configured
   }
-
-  const addExercise = () => {
-    const name = exerciseName(exForm.name)
-    if (!name) { os?.announce('Enter an exercise name.', 'var(--acc-fit)'); return }
-    if (exercises.some(exercise => exerciseId(exercise.name) === exerciseId(name))) {
-      os?.announce('This exercise is already in this workout.', 'var(--acc-fit)')
+  const substitute = name => {
+    const key = rotationKey(date, idx)
+    saveSwaps(prev => ({ ...prev, [key]:{ ...prev[key], [edit]:name } }))
+    close()
+  }
+  const displayed = draft ?? selected ?? plan
+  const ordered = draft?.exercises ?? (selected ? selected.exercises ?? Object.keys(selected.weights ?? {}).map(name => ({name})) : plan.exercises.map((e,i) => prepare(e,i,date,idx)))
+  const navigate = (key, props = {}) => {
+    open(null)
+    setStack(old => tabs.includes(key) ? [{page:key}] : [...old,{page:key,...props}])
+  }
+  const back = () => setStack(s => s.length > 1 ? s.slice(0,-1) : [{page:'workout'}])
+  const close = () => open(null)
+  const blocked = conflicts.some(c => ['afd-sessions','afd-live-workout'].includes(c.key))
+  const choose = day => { select({ idx:day, date, gym:programId }); navigate('workout') }
+  const start = (forDate = date, day = idx) => {
+    close()
+    if (draft) { focus(true); return }
+    const logged = sessions.find(s => s.date === forDate)
+    if (logged) return navigate('recap',{session:logged})
+    const base = program[day]
+    if (!base || blocked) return announce('Review save conflicts before starting.', 'var(--down)')
+    const exercises = base.exercises.map((e,i) => prepare(e,i,forDate,day))
+    const next = createDraft({ date:forDate, today, plan:{ ...base, week:Math.min(8,1+Math.floor(sessions.filter(s=>s.templateVersion===5 && s.date<forDate).length/4)), exercises }, idx:day, programId, preferences })
+    if (!next) {
+      select({date:forDate, idx:day, gym:programId})
+      navigate('program')
+      announce('Review unsupported set targets before starting.', 'var(--down)')
       return
     }
-    const sets = exForm.sets.trim() || '3×10'
-    setProgram(prev => prev.map((d, i) => i === day ? { ...d, exercises: [...d.exercises, { name, sets }] } : d))
-    setExForm({ open: false, name: '', sets: '' })
-    os?.announce(`EXERCISE ADDED · ${program[day].name}`, 'var(--acc-fit)')
+    saveDraft(next)
+    focus(true)
+    setLastFinish(null)
   }
-
-  const dayStatus = key => {
-    if (key === today) return 'today'
-    return sessions.find(s => s.date === key) ? 'win' : 'empty'
-  }
-
-  const dayLabel = isToday ? 'Today' : (() => {
-    const d = new Date(selDate + 'T00:00:00')
-    return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}`
-  })()
-
-  // Sessions logged in the current Monday-first week.
-  const weekCount = weeklyTrainingGoal(sessions, goal.weeklyWorkouts, new Date(`${today}T12:00:00`)).current
-
-  // InBody readings, oldest→newest. Latest drives the cards + gauge.
-  const readings = useMemo(() => [...inbody].sort((a, b) => (a.date < b.date ? -1 : 1)), [inbody])
-  const latest = useMemo(
-    () => readings[readings.length - 1] || { weight: 0, smm: 0, fatMass: 0, fatPct: 0, date: today },
-    [readings, today])
-  const prevReading = readings[readings.length - 2]
-  const firstReading = readings[0]
-  const selMetric = METRICS.find(m => m.key === metric)
-  const chartData = readings.filter(r => r[metric] != null).map(r => ({ date: r.date, value: r[metric] }))
-
-  // Energy balance: real maintenance (avg burn), net deficit, predicted vs actual
-  // fat loss, and goal ETA — from WHOOP cycles + the food log + InBody. #1/#2/#4.
-  const energy = useMemo(() => {
-    if (!cycles?.connected || !cycles.cycles?.length) return null
-    const burnByDate = {}
-    cycles.cycles.forEach(c => { if (!c.partial) burnByDate[c.date] = c.kcal })
-    const days = []
-    for (let i = 1; i <= 7; i++) { // last 7 completed days (exclude today, which is partial)
-      const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - i)
-      const key = dateKey(d)
-      if (burnByDate[key] == null) continue
-      const eaten = (foodLogs[key] || []).reduce((a, e) => a + e.kcal, 0)
-      days.push({ key, burned: burnByDate[key], eaten })
+  const fromOutside = useEffectEvent(event => {
+    const { section, workout } = event.detail ?? {}
+    const target = event.detail?.date ?? today
+    focus(false)
+    close()
+    setDate(target)
+    const day = workout?.programId === programId ? workout.day : suggested(target)
+    select({ idx:day, date:target, gym:programId })
+    if (section === 'live') return start(target,day)
+    if (section === 'inbody') { navigate('progress'); open('inbody'); return }
+    if (section === 'constraints') { navigate('program'); open('constraints'); return }
+    if (section === 'recap') {
+      const logged = sessions.find(s => s.date === target && (event.detail.sessionId == null || s.id === event.detail.sessionId))
+      return logged ? navigate('recap',{session:logged}) : navigate('history')
     }
-    if (!days.length) return null
-    const maintenance = Math.round(days.reduce((a, d) => a + d.burned, 0) / days.length)
-    const logged = days.filter(d => d.eaten > 0) // only days you actually logged food
-    const netDeficit = logged.reduce((a, d) => a + (d.burned - d.eaten), 0)
-    const avgIntake = logged.length ? Math.round(logged.reduce((a, d) => a + d.eaten, 0) / logged.length) : 0
-    const avgDeficit = logged.length ? Math.round(netDeficit / logged.length) : 0
-    const weeklyDeficit = logged.length ? Math.round(avgDeficit * 7) : 0
-    const deficitDays = logged.filter(d => d.burned > d.eaten).length
-    const predictedKg = weeklyDeficit / 7700 // ~7,700 kcal per kg of fat
-
-    let actualKg = null
-    if (readings.length >= 2) actualKg = latest.weight - readings[readings.length - 2].weight
-
-    let etaDate = null
-    if (latest.fatPct && latest.weight && logged.length && predictedKg > 0) {
-      const weeklyFatPct = (predictedKg / logged.length * 7) / latest.weight * 100
-      const weeks = weeklyFatPct > 0.01 ? (latest.fatPct - goal.fatPct) / weeklyFatPct : 0
-      if (weeks > 0 && weeks < 260) { const dt = new Date(); dt.setDate(dt.getDate() + Math.round(weeks * 7)); etaDate = dateKey(dt) }
-    }
-    const insight = logged.length < 3
-      ? 'Log more food days to make the WHOOP projection trustworthy.'
-      : avgDeficit < 0
-        ? 'Food is outrunning burn this week; fat-loss ETA is paused.'
-        : avgDeficit > 900
-          ? 'Deficit is aggressive; protect training quality and protein.'
-          : 'Deficit is controlled enough to support the body-fat goal.'
-
-    return { maintenance, avgIntake, avgDeficit, weeklyDeficit, netDeficit, predictedKg, loggedDays: logged.length, burnDays: days.length, deficitDays, actualKg, etaDate, insight, days }
-  }, [cycles, foodLogs, readings, latest, goal, today])
-
-  const addResult = () => {
-    const weight = +inForm.weight || null
-    if (!inForm.date || weight == null) return
-    const entry = { date: inForm.date, weight, smm: +inForm.smm || null, fatMass: +inForm.fatMass || null, fatPct: +inForm.fatPct || null }
-    setInbody(prev => [...prev.filter(r => r.date !== inForm.date), entry].sort((a, b) => (a.date < b.date ? -1 : 1)))
-    setInForm({ open: false, date: '', weight: '', smm: '', fatMass: '', fatPct: '' })
-    os?.announce('INBODY LOGGED', 'var(--acc-fit)')
+    const next = ['progress','history','scans','volume','month','program'].includes(section) ? section : 'workout'
+    setStack(next === 'workout' ? [{page:next}] : [{page:'workout'}, {page:next}])
+  })
+  useEffect(() => {
+    const onOpen = event => fromOutside(event)
+    window.addEventListener('afd-open-fitness',onOpen)
+    return () => window.removeEventListener('afd-open-fitness',onOpen)
+  }, [])
+  useLayoutEffect(() => {
+    window.dispatchEvent(new CustomEvent('afd-live-mode',{ detail:live }))
+    return () => { if (live) window.dispatchEvent(new CustomEvent('afd-live-mode',{detail:false})) }
+  }, [live])
+  useLayoutEffect(() => {
+    root.current?.closest('.screen-scroll')?.scrollTo({ top:0 })
+  }, [page, live])
+  useRestReminder(draft,saveDraft,announce)
+  const finish = () => {
+    if (failedLog || blocked) return
+    const day = program.findIndex(day => day.name === draft.name)
+    const rotationDay = draft.rotationDay ?? (day >= 0 ? day : suggested(draft.date))
+    const session = sessionSnapshot({ ...draft, rotationDay })
+    if (!session) return
+    if (!saveSessions(prev => prev.some(s => s.id === session.id) ? prev : [...prev,session])) return
+    select(null)
+    setLastFinish({draft,session})
+    const cleared = saveDraft(null)
+    focus(false)
+    setDate(draft.date)
+    navigate('recap',{session})
+    if (!cleared) return announce('Session saved. Retry clearing the draft in Settings.', 'var(--down)')
+    announce('Session saved · '+session.sets.length+(session.sets.length===1?' set':' sets'),'var(--acc-fit)')
   }
-
-  const bodyGoal = bodyFatGoal(inbody, goal.fatPct, new Date(`${today}T12:00:00`))
-  const progress = bodyGoal.progress ?? 0
-  const toGoal = bodyGoal.remaining == null ? '\u2014' : bodyGoal.remaining.toFixed(1)
-
-  const fuel = [
-    { Icon: Flame, label: 'Intake', value: '1.9–2.0k' },
-    { Icon: Beef, label: 'Protein', value: `${goal.protein}g` },
-    { Icon: Zap, label: 'Burn', value: '~2,100' },
-  ]
-
-  return (
-    <div ref={screenRef} className="module-layout fitness-layout space-y-4" style={{ '--acc': 'var(--acc-fit)' }}>
-      {/* Day selector */}
-      <details className="fitness-calendar-panel" aria-label="Workout calendar">
-        <summary><span>{isToday ? 'Today' : dayLabel}</span><small>{weekCount} of {goal.weeklyWorkouts} sessions this week</small><ChevronDown size={16} aria-hidden="true" /></summary>
-        <div className="fitness-calendar-content">
-        <DayStrip value={selDate} onChange={setSelDate} status={dayStatus} />
-        <div className="fitness-calendar-stats">
-        <button onClick={() => setMonthExpanded(v => !v)} aria-expanded={monthExpanded}
-          className="press w-full mt-2 pt-2 hairline-t flex items-center justify-between">
-          <span className="mono text-[10px] tracking-[0.14em] uppercase t2 font-semibold">This month</span>
-          <span className="flex items-center gap-1.5 mono text-[10px] t2">
-            {monthlyRecap.sessionsCount} sessions
-            <ChevronDown size={13} strokeWidth={2.5} className={`t3 transition-transform ${monthExpanded ? 'rotate-180' : ''}`} />
-          </span>
-        </button>
-        </div>
-        {monthExpanded && (
-          <div className="mt-3 pt-3 hairline-t">
-            <p className="mono text-[10px] t3">{monthlyRecap.paceNote}</p>
-
-            {monthlyRecap.splitBreakdown.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 mt-3">
-                {monthlyRecap.splitBreakdown.map(s => (
-                  <div key={s.name} className="chip rounded-2xl px-3 py-2.5">
-                    <div className="mono text-[8px] tracking-[0.1em] uppercase t3 truncate">{s.name}</div>
-                    <div className="text-[15px] font-bold t1 mt-0.5">{s.count}×</div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {monthlyRecap.topGains.length > 0 && (
-              <div className="mt-4">
-                <span className="mono text-[9px] tracking-[0.16em] uppercase t3">Biggest gains</span>
-                <div className="mt-2">
-                  {monthlyRecap.topGains.map((g, i) => (
-                    <div key={g.exercise} className={`flex items-center justify-between py-2 ${i > 0 ? 'hairline-t' : ''}`}>
-                      <span className="text-sm t1 truncate pr-2">{g.exercise}</span>
-                      <span className="mono text-[12px] font-semibold up">+{g.delta}kg</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {monthlyRecap.heaviestLift && (
-              <div className="acc-chip rounded-2xl px-4 py-3 mt-4">
-                <div className="mono text-[9px] tracking-[0.14em] uppercase">Heaviest lift</div>
-                <div className="text-sm font-bold mt-0.5">{monthlyRecap.heaviestLift.exercise} · {monthlyRecap.heaviestLift.weight}kg</div>
-              </div>
-            )}
-
-            <div className="chip rounded-2xl px-4 py-3 mt-4">
-              <div className="mono text-[9px] tracking-[0.14em] uppercase t3">Body change this month</div>
-              {monthlyRecap.bodyChange?.type === 'delta' ? (
-                <p className="text-sm t1 mt-1">
-                  {monthlyRecap.bodyChange.fatPctDelta >= 0 ? '+' : ''}{monthlyRecap.bodyChange.fatPctDelta}% body fat · {monthlyRecap.bodyChange.weightDelta >= 0 ? '+' : ''}{monthlyRecap.bodyChange.weightDelta}kg
-                </p>
-              ) : monthlyRecap.bodyChange?.type === 'first' ? (
-                <p className="text-sm t1 mt-1">First reading this month · {monthlyRecap.bodyChange.fatPct}% body fat, {monthlyRecap.bodyChange.weight}kg</p>
-              ) : (
-                <p className="text-sm t3 mt-1">No InBody reading logged this month yet.</p>
-              )}
-            </div>
-          </div>
-        )}
-        </div>
-      </details>
-
-      <div className="fitness-workspace">
-      <div className="fitness-main">
-      {/* Workout — rotation + inline weights (backlog any day) */}
-      <section className="panel p-6 fitness-console" ref={workoutRef} tabIndex={-1} aria-label="Workout">
-        <WorkoutFocus key={progressKey} name={selSession?.name ?? program[day].name} date={selDate} exercises={exercises}
-          completed={completedExercises} logged={done} sessions={sessions} onComplete={toggleExercise} onLog={toggleDone} />
-        <WorkoutGymSelector value={activeProgramId} onChange={id => {
-          setActiveProgramId(id)
-          setExForm({ open: false, name: '', sets: '' })
-        }} loggedProgramId={selSession ? sessionProgramId(selSession) : undefined} />
-        <WorkoutProgramGuide programId={programId} day={{ ...program[day], exercises }} />
-        {/* Rotation strip */}
-        <div role="group" aria-label="Workout rotation" className={`workout-rotation grid ${program.length === 3 ? 'grid-cols-3' : program.length === 2 ? 'grid-cols-2' : 'grid-cols-4'} gap-1 chip rounded-2xl p-1 mb-4`}>
-          {program.map((d, i) => {
-            const selected = day === i
-            // Split at the "&" so every tab renders as a consistent two-line label.
-            const [head, ...rest] = d.name.split(' & ')
-            return (
-              <button key={d.name} onClick={() => setDay(i)} aria-pressed={selected} disabled={done}
-                className={`press relative flex flex-col items-center justify-center text-center mono text-[9px] tracking-0 font-semibold px-1 py-2.5 rounded-xl leading-tight ${selected ? 'acc-chip' : 't3'}`}>
-                <span>{head}</span>
-                {rest.length > 0 && <span>&amp; {rest.join(' & ')}</span>}
-                {selected && done && idxOf(selSession) === day && (
-                  <span className="mt-1 inline-flex items-center gap-1 text-[8px] tracking-0 t2"><Check size={9} strokeWidth={3} /> done</span>
-                )}
-                {selected && !done && day === suggested && isToday && (
-                  <span className="mt-1 inline-flex items-center gap-1 text-[8px] tracking-0 t2">up next <ArrowRight size={9} strokeWidth={2.5} /></span>
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Exercise table */}
-        <div className="fitness-table-heading flex items-center justify-between pb-2 mono text-[9px] tracking-[0.16em] uppercase t3">
-          <div className="flex items-center gap-2">
-            <span>Exercises</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="w-20 text-right">Target</span>
-            <span className="w-[66px] text-center">Weight</span>
-          </div>
-        </div>
-        <div className="fitness-exercises">
-        {exercises.map((e, i) => (
-          <ExerciseRow
-            key={`${selDate}:${programId}:${day}:${e.name}`}
-            exercise={e}
-            index={i}
-            weight={effWeight(e.name)}
-            flash={flashPR === e.name}
-            completed={completedExercises.includes(e.name)}
-            next={!done && e === nextExercise}
-            date={selDate}
-            onToggle={() => toggleExercise(e.name)}
-            onCommit={val => setWeight(e.name, val)}
-            sessions={sessions}
-            catalog={exerciseCatalog.filter(item => !exercises.some((other, index) => index !== i && exerciseId(other.name) === exerciseId(item.name)))}
-            onSwap={name => swapExercise(i, name)}
-          />
-        ))}
-        </div>
-
-        {/* Add exercise → saves to this day's template */}
-        {exForm.open ? (
-          <div className="mt-3 space-y-2 panel-2 rounded-2xl p-3">
-            <input value={exForm.name} autoFocus
-              onChange={e => setExForm(f => ({ ...f, name: e.target.value }))}
-              onKeyDown={e => { if (e.key === 'Enter') addExercise(); if (e.key === 'Escape') setExForm({ open: false, name: '', sets: '' }) }}
-              placeholder="New exercise name" aria-label="New exercise name"
-              className="field w-full rounded-xl px-3.5 py-2.5 text-sm outline-none" />
-            <div className="flex gap-2">
-              <input value={exForm.sets}
-                onChange={e => setExForm(f => ({ ...f, sets: e.target.value }))}
-                onKeyDown={e => { if (e.key === 'Enter') addExercise() }}
-                placeholder="Sets · e.g. 3×10" aria-label="Sets and reps"
-                className="field flex-1 rounded-xl px-3.5 py-2.5 text-sm outline-none mono" />
-              <button onClick={addExercise} disabled={!exForm.name.trim()}
-                className="press acc-chip rounded-xl px-5 text-[12px] font-semibold disabled:opacity-30 disabled:cursor-not-allowed">
-                Add
-              </button>
-            </div>
-            <p className="mono text-[9px] t3">Saves to the {program[day].name} template</p>
-          </div>
-        ) : (
-          <button onClick={() => setExForm({ open: true, name: '', sets: '' })}
-            className="press w-full mt-2 flex items-center justify-center gap-1.5 text-[12px] font-semibold t3 py-2.5 rounded-xl chip">
-            <Plus size={12} strokeWidth={3} /> Add exercise
-          </button>
-        )}
-
-        <button onClick={toggleDone}
-          className={`press w-full mt-4 rounded-xl py-3.5 text-[13px] font-semibold ${done ? 'chip t2' : 'fitness-finish-primary'}`}>
-          {done ? `${isToday ? 'Finished' : dayLabel} ${selSession.name} ✓ · tap to undo` : `${isToday ? 'Finish' : `Log ${dayLabel} ·`} ${program[day].name}`}
-        </button>
-      </section>
-      </div>
-      <div className="fitness-support">
-
-      {isToday && <WhoopEnergyPanel whoop={whoop} eaten={(foodLogs[today] || []).reduce((a, e) => a + e.kcal, 0)} protein={(foodLogs[today] || []).reduce((a, e) => a + (e.protein || 0), 0)} />}
-
-      {/* Body module — InBody log */}
-      <section className="panel p-6 fitness-body">
-        <div className="fitness-body-heading flex items-center justify-between mb-4">
-          <Label>Body module</Label>
-          <span className="mono text-[10px] t3">{readings.length ? `InBody · ${longDate(latest.date)}` : 'No readings yet'}</span>
-        </div>
-
-        {/* Fat% gauge + goal */}
-        <div className="fitness-body-summary flex items-center gap-4 mb-4">
-          <Gauge pct={progress} size={132} label="Progress toward body fat goal">
-            <span className="display text-[32px] leading-none font-bold t1">{bodyGoal.current ?? '\u2014'}{bodyGoal.available && <span className="text-[16px] t3">%</span>}</span>
-            <span className="mono text-[9px] tracking-[0.08em] uppercase t3 mt-1.5">body fat</span>
-          </Gauge>
-          <div className="flex-1 space-y-2.5">
-            <div className="acc-chip rounded-xl px-3 py-2">
-              <span className="mono text-[10px] tracking-[0.12em] uppercase">{bodyGoal.available ? `${toGoal} pts → goal ${goal.fatPct}%` : `Goal ${goal.fatPct}%`}</span>
-            </div>
-            {bodyGoal.latestDate && bodyGoal.latestDate !== latest.date && <p className="mono text-[10px] t3">Body fat last measured {longDate(bodyGoal.latestDate)}</p>}
-            {firstReading && readings.length > 1 && (
-              <p className="mono text-[10px] t3 leading-relaxed">
-                {(() => { const dw = latest.weight - firstReading.weight
-                  return `${dw >= 0 ? '+' : ''}${dw.toFixed(1)}kg${bodyGoal.available && bodyGoal.baselineDate === firstReading.date ? ` · ${bodyGoal.change > 0 ? '-' : '+'}${Math.abs(bodyGoal.change).toFixed(1)} pts bf` : ''} since ${shortDate(firstReading.date)}` })()}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Metric switcher */}
-        <div className="fitness-body-metrics grid grid-cols-4 gap-2 mb-3">
-          {METRICS.map(m => {
-            const sel = metric === m.key
-            const val = readings.length ? latest[m.key] : null
-            const d = val != null && prevReading?.[m.key] != null ? val - prevReading[m.key] : null
-            return (
-              <button key={m.key} onClick={() => setMetric(m.key)} aria-pressed={sel}
-                className={`press rounded-2xl py-2.5 px-1 text-center ${sel ? 'acc-chip' : 'chip'}`}>
-                <div className="mono text-[8px] tracking-[0.08em] uppercase t3 leading-tight min-h-[18px] flex items-center justify-center">{m.label}</div>
-                <div className="display text-[19px] font-bold leading-none t1 mt-0.5">{val ?? '\u2014'}{val != null && <span className="text-[9px] t3 ml-0.5">{m.unit}</span>}</div>
-                {d != null && Math.abs(d) >= 0.05 && (
-                  <div className="mono text-[8px] t3 mt-1">{d > 0 ? '▲' : '▼'}{Math.abs(d).toFixed(1)}</div>
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Trend chart for the selected metric */}
-        <div className="panel-2 rounded-2xl p-3">
-          {chartData.length > 0
-            ? <TrendChart data={chartData} unit={selMetric.unit} />
-            : <p className="text-sm t3 text-center py-8">No readings yet — add an InBody result below.</p>}
-        </div>
-
-        {/* Add InBody result */}
-        {inForm.open ? (
-          <div ref={inbodyRef} tabIndex={-1} role="group" aria-label="Add InBody result" className="mt-3 space-y-2 panel-2 rounded-2xl p-3">
-            <input type="date" value={inForm.date} onChange={e => setInForm(f => ({ ...f, date: e.target.value }))}
-              aria-label="Test date" className="field w-full rounded-xl px-3.5 py-2.5 text-sm outline-none mono" />
-            <div className="grid grid-cols-2 gap-2">
-              {[['weight', 'Weight kg'], ['smm', 'Muscle kg'], ['fatMass', 'Fat mass kg'], ['fatPct', 'Body fat %']].map(([k, ph]) => (
-                <input key={k} value={inForm[k]} onChange={e => setInForm(f => ({ ...f, [k]: e.target.value }))}
-                  placeholder={ph} aria-label={ph} type="number" inputMode="decimal"
-                  className="field rounded-xl px-3 py-2.5 text-sm outline-none mono" />
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setInForm({ open: false, date: '', weight: '', smm: '', fatMass: '', fatPct: '' })}
-                className="press chip t2 rounded-xl px-4 py-2.5 mono text-[10px] tracking-[0.14em] uppercase font-semibold">Cancel</button>
-              <button onClick={addResult} disabled={!inForm.date || !inForm.weight}
-                className="press acc-chip flex-1 rounded-xl py-2.5 mono text-[10px] tracking-[0.14em] uppercase font-semibold disabled:opacity-30 disabled:cursor-not-allowed">
-                Save result
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button onClick={() => setInForm({ open: true, date: today, weight: '', smm: '', fatMass: '', fatPct: '' })}
-            className="press w-full mt-3 flex items-center justify-center gap-1.5 mono text-[10px] tracking-[0.14em] uppercase t3 py-2.5 rounded-xl chip">
-            <Plus size={12} strokeWidth={3} /> Add InBody result
-          </button>
-        )}
-
-        {/* Fuel targets */}
-        <div className="mt-5 pt-5 hairline-t grid grid-cols-3 gap-2.5">
-          {fuel.map(({ Icon, label, value }) => (
-            <div key={label} className="chip rounded-2xl py-3 px-2 text-center">
-              <Icon size={15} strokeWidth={2.25} className="inline-block acc mb-1.5" />
-              <div className="mono text-[9px] tracking-[0.16em] uppercase t3">{label}</div>
-              <div className="text-[13px] font-bold t1 mt-0.5">{value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {energy && (
-        <section className="panel p-6">
-          <div className="flex items-center justify-between mb-4">
-            <Label><Zap size={12} className="inline-block mr-0.5 -mt-0.5" /> Weekly coaching</Label>
-            <span className="mono text-[10px] t3">{energy.loggedDays}/7 food days</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="chip rounded-2xl p-3">
-              <div className="mono text-[8px] tracking-[0.14em] uppercase t3">Deficit consistency</div>
-              <div className="display text-[26px] leading-none font-bold t1 mt-1.5">{energy.deficitDays}/{energy.loggedDays || 0}</div>
-              <p className="mono text-[9px] t3 mt-1.5">logged food days under burn</p>
-            </div>
-            <div className="chip rounded-2xl p-3">
-              <div className="mono text-[8px] tracking-[0.14em] uppercase t3">Training load</div>
-              <div className="display text-[26px] leading-none font-bold t1 mt-1.5">{weekCount}/{goal.weeklyWorkouts}</div>
-              <p className="mono text-[9px] t3 mt-1.5">sessions this week</p>
-            </div>
-            <div className="chip rounded-2xl p-3">
-              <div className="mono text-[8px] tracking-[0.14em] uppercase t3">Body target</div>
-              <div className="display text-[26px] leading-none font-bold t1 mt-1.5">{toGoal} pts</div>
-              <p className="mono text-[9px] t3 mt-1.5">body fat to goal</p>
-            </div>
-            <div className="chip rounded-2xl p-3">
-              <div className="mono text-[8px] tracking-[0.14em] uppercase t3">Next week</div>
-              <div className={`display text-[26px] leading-none font-bold mt-1.5 ${energy.avgDeficit >= 0 ? 'acc' : 'down'}`}>
-                {energy.avgDeficit >= 0 ? 'Hold' : 'Reset'}
-              </div>
-              <p className="mono text-[9px] t3 mt-1.5">{energy.avgDeficit >= 0 ? 'repeat the current deficit' : 'bring intake below burn'}</p>
-            </div>
-          </div>
-          <p className="mono text-[10px] t2 leading-relaxed mt-4 pt-4 hairline-t">
-            {energy.loggedDays < 5
-              ? 'Report confidence is limited until at least five food days are logged.'
-              : energy.avgDeficit >= 350
-                ? 'Keep calories steady; the WHOOP burn trend already supports the cut.'
-                : 'Tighten the calorie cap or add low-strain movement before changing the lifting plan.'}
-          </p>
-          {(() => {
-            const net = netEnergyData(energy.days)
-            if (net.length < 2) return null
-            return (
-              <div className="mt-4 pt-4 hairline-t">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="mono text-[8px] tracking-[0.14em] uppercase t3">Net energy · burn − intake</span>
-                  <span className="mono text-[8px] t3">{net.length}d</span>
-                </div>
-                <TrendChart data={net} color="var(--acc-fit)" unit=" kcal" />
-              </div>
-            )
-          })()}
-        </section>
-      )}
-
-      {/* PRs — auto-derived from logged weights */}
-      <section className="panel p-6">
-        <Label className="mb-4"><Trophy size={12} className="inline-block mr-0.5 -mt-0.5" /> Personal records</Label>
-        {prs.length === 0 ? (
-          <p className="text-sm t3 text-center py-3">Log weights above to start tracking PRs.</p>
-        ) : (
-          <div className="grid grid-cols-3 gap-2.5">
-            {prs.map(([name, w]) => (
-              <div key={name} className="chip rounded-2xl p-3.5 text-center">
-                <div className="mono text-[9px] tracking-[0.1em] uppercase t3 leading-tight min-h-[24px] flex items-center justify-center">{name}</div>
-                <div className="display text-[28px] leading-none font-bold t1 mt-1.5">{w}</div>
-                <div className="mono text-[9px] t3 mt-1">kg</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Constraints */}
-      {injuries.length > 0 && <section className="panel px-5 py-4 flex gap-3 items-start border-l-4" style={{ borderLeftColor: 'var(--warn)' }}>
-        <TriangleAlert size={17} strokeWidth={2.25} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--warn)' }} />
-        <div className="text-[13px] leading-relaxed space-y-0.5" style={{ color: 'var(--warn)' }}>
-          {injuries.map(([part, note]) => (
-            <p key={part}><strong>{part}:</strong> {note}.</p>
-          ))}
-        </div>
-      </section>}
-      </div>
-      </div>
+  const undo = () => {
+    if (!lastFinish || draft || blocked) return
+    const { draft:resume, session } = lastFinish
+    const stored = sessions.find(s => s.id === session.id)
+    if (JSON.stringify(stored) !== JSON.stringify(session)) return announce('This session has changed. Review history.', 'var(--down)')
+    if (!saveDraft({ ...resume, restUntil:null })) return
+    if (!saveSessions(prev => prev.filter(s => s.id !== session.id))) return
+    setLastFinish(null)
+    navigate('workout')
+    focus(true)
+  }
+  const persistLive = update => {
+    if (blocked) return false
+    const liveMove = update.exercises[draft.cursor]
+    const saved = saveDraft(update)
+    if (saved && liveMove !== draft.exercises[draft.cursor] && liveMove?.convention) {
+      const { station,convention,increment } = liveMove
+      patch({stations:{ ...preferences.stations, [liveMove.name]:{ station,convention,increment } }})
+    }
+    return saved
+  }
+  if (live) {
+    const currentMove = draft.exercises[draft.cursor]
+    const choices = [...(currentMove.alternatives ?? []), ...moves.map(e => e.name)]
+    const candidates = [...new Set(choices)]
+      .filter(name => name !== 'Machine Hip Thrust' && !draft.exercises.some(e => e.name === name))
+      .map(name => ({ ...withSubstitution(currentMove, name), ...movement(name), ...moves.find(e=>e.name===name), slotId:currentMove.slotId, sets:currentMove.sets, ...preferences.stations?.[name] }))
+    if (preferences.machines) candidates.sort((a,b) => Number(/machine/i.test(b.name)) - Number(/machine/i.test(a.name)))
+    return <div ref={root} className="ft-live-root">
+      <WorkoutLive draft={draft} save={persistLive} sessions={sessions} gym={gym} preferences={preferences} candidates={candidates}
+        minimize={() => { focus(false); navigate('workout'); onNavigate?.('today') }}
+        failed={failedLog || failed.includes('afd-live-workout') || blocked} retry={retry}
+        finish={finish} discard={() => { if (!blocked && saveDraft(null)) { focus(false);navigate('workout') } }}/>
     </div>
-  )
+  }
+  const editMove = i => { setEdit(i); open(i === -1 ? 'add' : 'edit') }
+  const saveTemplate = exercise => {
+    const updated = edit === -1 ? [...plan.exercises,exercise] : plan.exercises.map((e,i) => i === edit ? exercise : e)
+    const ok = setProgram(prev => prev.map((day,i) => i === idx ? { ...day, exercises:updated } : day))
+    close()
+    if (ok && edit >= 0 && swaps[rotationKey(date, idx)]?.[edit]) substitute(exercise.name)
+    if (ok) announce('Template saved · Future sessions only')
+  }
+  const selectDate = (next, sessionId) => {
+    setDate(next)
+    select(sessionId ? {date:next,sessionId} : null)
+  }
+  const pickDay = day => {
+    selectDate(day)
+    // After scrolling through a long month the selected workout can be above the viewport.
+    workoutTitle.current?.scrollIntoView({block:'nearest',inline:'nearest',behavior:motionEnabled()?'smooth':'instant'})
+  }
+  const logMissed = () => {
+    if (blocked || failedLog || selected || draft?.date === date || date >= today ||
+      missed?.date !== date || missed.programId !== programId || !program[missed.idx]) return
+    const session = {
+      id:crypto.randomUUID(), date, programId, rotationDay:missed.idx, idx:missed.idx, name:program[missed.idx].name,
+      templateVersion:5, templateId:program[missed.idx].templateId, completionOnly:true, sets:[], exercises:[], weights:{},
+    }
+    let added = false
+    const ok = saveSessions(prev => {
+      if (prev.some(s => s.date === date)) return prev
+      added = true
+      return [...prev,session]
+    })
+    close()
+    if (ok && added) {
+      select(null)
+      navigate('recap',{session})
+      announce(session.name + ' logged · ' + date,'var(--acc-fit)')
+    }
+  }
+  const prior = sessions.find(s => s.programId === programId && s.date < date)
+  const asideSession = selected ?? (date === today ? prior : null)
+  const asideSessionKey = asideSession?.id ?? asideSession?.date
+  const asideSessionExpanded = asideSessionKey != null && expandedSession === asideSessionKey
+  const asideMoves = asideSession?.exercises ?? Object.keys(asideSession?.weights ?? {}).map(name => ({name}))
+  const activeWorkout = page === 'workout'
+  const dayLabel = date === today ? 'Today' : new Date(date+'T12:00:00').toLocaleDateString('en-US',{
+    weekday:'short',month:'short',day:'numeric',year:date.slice(0,4) !== today.slice(0,4) ? 'numeric' : undefined,
+  })
+  const returnToday = date !== today && <button className="ft-today" onClick={() => selectDate(today)}>Today</button>
+  const sectionTitle = <div className="m-title">
+    <div><h1>Fitness</h1>{!activeWorkout && date !== today && <div>{dayLabel} · {returnToday}</div>}</div>
+    <button className="ft-gym" aria-label="Workout gym" onClick={() => open('gym')}>{gym}<ChevronDown size={14}/></button>
+  </div>
+  const recap = current.session && sessions.find(s => current.session.id ? current.session.id === s.id : current.session.date === s.date)
+  const reviewing = selected && draft?.date !== date
+  const missedDay = date < today && !selected && draft?.date !== date
+  const browsingDraft = draft && (reviewing || missedDay)
+  const exerciseCount = asideMoves.length
+  const earlier = sessions.filter(s => s.date < (draft?.date ?? date))
+  const lastFor = move => matchingHistory(earlier,programId,move)[0]
+  const planHistory = sheet === 'plan' && ordered[edit] && lastFor(ordered[edit])
+  const preview = page === 'program' ? program[idx].exercises : ordered
+  const primary = <>
+    {tabs.includes(page) && <>
+      {sectionTitle}
+      <div className="m-ranges m-tabs" role="group" aria-label="Fitness view">
+        {tabs.map(tab => {
+          const logged = tab === 'workout' && reviewing
+          return <button key={tab} onClick={() => navigate(tab)} aria-pressed={page === tab}
+            className={logged ? 'ft-logged' : undefined} aria-description={logged ? 'Workout logged' : undefined}>
+            {logged && <Check size={16} strokeWidth={3}/>}{tab[0].toUpperCase()+tab.slice(1)}
+          </button>
+        })}
+      </div>
+    </>}
+    {activeWorkout && <>
+      <section className="ft-hero" aria-label="Workout">
+        <div className="ft-session-title" ref={workoutTitle} aria-live="polite">
+          <h2>{reviewing ? selected.name : missedDay ? dayLabel : displayed.name}</h2>
+          {returnToday}
+        </div>
+        {reviewing ? <>
+          <p>{dayLabel} · {gymName(selected.programId)} · {selected.completionOnly ? 'Completion only' :
+            exerciseCount ? exerciseCount+(exerciseCount===1?' exercise':' exercises') : 'Workout logged'}</p>
+          <button onClick={() => navigate('recap',{session:selected})}>Review session</button>
+        </> : missedDay ? <>
+          <p>No workout logged</p>
+          <button onClick={() => { setMissed(null); open('missed') }}>Log past workout</button>
+        </> : <>
+          <p>{programId === 'beirut' ? 'Heartcore Beirut' : 'Doha · Home Gym'} · {ordered.length} exercises{draft && ' · '+draft.sets.length+(draft.sets.length===1?' set logged':' sets logged')}</p>
+          {!draft && <p>Day {idx + 1} of 4 · Leave {sessions.filter(s=>s.templateVersion===5).length<4?'2–3':'1–2'} reps in reserve</p>}
+          {draft && draft.date !== today && <p>Started {draft.date}</p>}
+          <button onClick={() => start()}>{draft ? 'Resume workout' : 'Start workout'}</button>
+        </>}
+      </section>
+      {browsingDraft && <button className="ft-resume" onClick={() => focus(true)}>Resume workout · {draft.name}</button>}
+      <WorkoutCalendar {...{sessions,today,navigate,training,selectDate,pickDay,monthly,setMonthly}} selectedDate={date}/>
+    </>}
+    {['workout','program'].includes(page) && <Block {...{sessions,today,plan}}/>}
+    {page === 'program' && <>
+      <h2>Four-day rotation</h2>
+      <div className="ft-card">
+        {program.map((day,i) => <Line key={day.name} icon={Dumbbell} title={day.name} sub={'Day '+(i+1)+' · '+day.exercises.length+' exercises'}
+          value={i === idx ? 'Selected' : i === suggested(date) ? 'Up next' : ''} onClick={() => select({date,idx:i,gym:programId})}/>)}
+        <button className="ft-soft" onClick={() => choose(idx)}>{draft ? 'View active workout' : 'Open workout'}</button>
+      </div>
+      <p className="ft-note">Plan edits apply to future sessions. Existing sets and active workouts keep their original targets.</p>
+    </>}
+    {((activeWorkout && !browsingDraft && !missedDay) || page === 'program') && <div className="ft-card">
+      <div className="ft-between">
+        <h2>{activeWorkout ? 'Session' : plan.name}</h2>
+        {activeWorkout && <button onClick={() => navigate('program')}>Edit plan</button>}
+      </div>
+      {preview.map((move,i) => {
+        const target = prescription(move)
+        const unavailable = !allowedExercise(move,preferences)
+        const count = target?.count
+        const confirmed = draft ?? selected
+        const past = activeWorkout && (!selected || draft) && lastFor(move)
+        const kg = move.plannedKg
+        const logged = activeWorkout && confirmed && forMove(confirmed,move)
+        const sub = !activeWorkout ? (target ? target.rest+'s rest' : 'Review target') :
+          logged ? (logged.length ? logged.length+(logged.length===1?' set logged':' sets logged') : selected && !draft ? 'View saved session' : 'Queued') :
+          unavailable ? 'Excluded · swap in session' : kg != null ? kg+' kg planned' : move.convention === 'Bodyweight' ? 'Bodyweight' : 'Set load in workout'
+        return <Line key={i} title={(i+1)+'. '+move.name} sub={<>{[move.primary, sub, move.reference].filter(Boolean).join(' · ')}
+            {past && <span className="ft-previous">Last time · {previousSetLabel(past.sets)}</span>}</>} value={count ? move.sets+(move.perLeg ? ' /side' : '') : null}
+          onClick={() => {
+            if (!activeWorkout) editMove(i)
+            else if (draft) { saveDraft(selectExercise(draft,i));focus(true) }
+            else if (selected) navigate('recap',{session:selected})
+            else {setEdit(i);open('plan')}
+          }}/>
+      })}
+      {page === 'program' && <button className="ft-text" onClick={() => editMove(-1)}><Plus size={17}/>Add exercise</button>}
+    </div>}
+    {(activeWorkout || page==='program') && <div className="ft-card ft-folded-settings">
+      <Line icon={ShieldCheck} title="Movement settings" onClick={()=>open('constraints')}/>
+      <Line icon={HeartPulse} title="WHOOP" onClick={()=>open('whoop')}/>
+    </div>}
+    {['progress','scans'].includes(page) && <WorkoutBody {...{page, navigate,open,today,goals,training,back}}/>}
+    {!tabs.includes(page) && page !== 'scans' && (page !== 'recap' || recap ?
+      <WorkoutReview {...current} session={recap} {...{today,sessions,navigate,back,training,goals,inbody}}
+        removeMissed={() => open('removeMissed')}
+        undo={recap?.id && recap.id === lastFinish?.session.id ? () => open('undo') : null}
+        returnToWorkout={() => { selectDate(recap.date,recap.id); navigate('workout') }}/>
+      : <button className="ft-soft" onClick={back}>Session unavailable · Back</button>)}
+  </>
+  return <div ref={root} className={'ft-shell ft-'+page} style={{'--acc':'var(--acc-fit)'}}>
+    <div className="ft-main">{primary}</div>
+    {body ? <aside>
+      {page !== 'history' && <>
+        <h2>Training history</h2>
+        <div className="ft-card"><SessionList sessions={sessions.slice(0,3)} navigate={navigate}/></div>
+      </>}
+      <h2>This month</h2>
+      <div className="ft-card">
+        <ScaleCount today={today} onClick={() => navigate('progress')}/>
+        <Line icon={Activity} title="Working sets" value="View" onClick={() => navigate('volume')}/>
+        <Line icon={ScaleIcon} title="Compare scans" onClick={() => navigate('scans')}/>
+      </div>
+    </aside> : <aside>
+      <h2>{asideSession ? selected ? 'Selected workout' : 'Previous session' : 'No workout logged'}</h2>
+      {asideSession && <p>{gymName(asideSession.programId)} · {asideSession.date}</p>}
+      <div className="ft-card">
+        {asideSession ? <>
+          <button className="ft-line ft-session-toggle" aria-expanded={asideSessionExpanded}
+            aria-controls="ft-session-details"
+            onClick={() => setExpandedSession(asideSessionExpanded ? null : asideSessionKey)}>
+            <Dumbbell size={19} aria-hidden="true"/>
+            <span><b>{asideSession.name}</b><small>{gymName(asideSession.programId)} · {asideSession.completionOnly ? 'Completed' : Array.isArray(asideSession.sets) ? confirmedSets(asideSession).length+' sets' : 'Legacy log'}</small></span>
+            <strong>{new Date(asideSession.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</strong>
+            <ChevronDown size={16} aria-hidden="true"/>
+          </button>
+          {asideSessionExpanded && <div className="ft-session-details" id="ft-session-details">
+            {asideSession.completionOnly ? <p className="ft-note">Completed · No sets recorded</p> :
+              asideMoves.length ? asideMoves.map((move,i) => {
+                const sets = forMove(asideSession,move)
+                return <div className="ft-session-detail-row" key={move.slotId ?? move.name ?? i}>
+                  <span><b>{move.name}</b><small>{sets.length
+                    ? sets.map(set => set.kg+' × '+set.reps).join(' · ')+' · '+(move.station || 'No station')+' · '+move.convention
+                    : asideSession.weights?.[move.name] == null ? 'No recorded load' : asideSession.weights[move.name]+' kg · Saved load'}</small></span>
+                  {sets.length > 0 && <strong>{sets.length} {sets.length === 1 ? 'set' : 'sets'}</strong>}
+                </div>
+              }) : <p className="ft-note">No exercise details recorded.</p>}
+          </div>}
+          <Line icon={Activity} title="Working sets" value={asideSession.sets ? confirmedSets(asideSession).length : 'Unknown'} onClick={() => navigate('volume',{date:asideSession.date})}/>
+          <Line icon={Clock} title="Duration" value={asideSession.duration == null ? '—' : formatClock(asideSession.duration)} onClick={() => navigate('history')}/>
+        </> : date !== today ? <p className="ft-note">There was no workout recorded on {date}.</p> :
+          <p className="ft-note">No earlier session at this gym.</p>}
+      </div>
+    </aside>}
+    <WeighIn onClose={sheet === 'weigh' && active ? close : null}/>
+    {sheet && active && sheet !== 'weigh' && <Popup key={sheet} title={modalNames[sheet]} close={close}>
+      {sheet === 'whoop' && <WhoopDetail/>}
+      {sheet === 'missed' && <>
+        <h2>{gym} · {date}</h2>
+        {!draft && <WorkoutGymSelector value={programId} onChange={id => { setActiveProgramId(id); setMissed(null) }}/> }
+        {program.map((day,i) => <Line key={i} title={day.name} icon={Dumbbell}
+          value={missed?.idx === i ? 'Selected' : ''}
+          onClick={() => setMissed({date,programId,idx:i})}/>)}
+        <p className="ft-note">Counts toward your weekly goal. Sets, weights and duration stay blank.</p>
+        {blocked || failedLog ? <p role="alert">Resolve the save issue in Settings first.</p> :
+          selected || draft?.date === date ? <p>This date already has a workout.</p> :
+          <>
+            <button className="ft-primary" disabled={!missed || missed.date !== date || missed.programId !== programId}
+              onClick={logMissed}>Mark {program[missed?.idx]?.name ?? 'workout'} complete</button>
+            {!draft && <button className="ft-soft" disabled={!missed || missed.date !== date || missed.programId !== programId}
+              onClick={() => start(date,missed.idx)}>Enter sets instead</button>}
+          </>}
+      </>}
+      {sheet === 'removeMissed' && recap?.completionOnly && <>
+        <p>Remove {recap.name} from {recap.date}?</p>
+        <button className="ft-danger" disabled={blocked || failedLog} onClick={() => {
+          if (saveSessions(prev => prev.filter(s => !(s.id === recap.id && s.completionOnly && !s.sets?.length)))) {
+            close()
+            back()
+          }
+        }}>Remove workout log</button>
+      </>}
+      {sheet === 'undo' && <>
+        <p>This returns your logged sets to the active workout. Other sessions stay unchanged.</p>
+        <button className="ft-primary" onClick={undo}>Resume workout</button>
+      </>}
+      {sheet === 'inbody' && <InbodyEditor today={today} close={close}/>}
+      {sheet === 'constraints' && <MovementSettings {...{gym,preferences,patch,moves}} done={close}/>}
+      {sheet === 'gym' && <>
+        {WORKOUT_GYMS.map(g => <Line key={g.id} icon={MapPin} title={gymName(g.id)} value={activeProgramId === g.id ? 'Selected' : ''}
+          sub={g.id === 'beirut' ? 'Heartcore Beirut' : undefined} disabled={!!draft}
+          onClick={() => { setActiveProgramId(g.id);close() }}/>)}
+        <p className="ft-note">{draft ? 'Finish your active session before switching gyms.' : 'Both gyms share the same four-day rotation.'}</p>
+      </>}
+      {sheet === 'plan' && ordered[edit] && <>
+        <h2>{ordered[edit].name}</h2><p>{ordered[edit].primary} · {ordered[edit].secondary}</p><p>{ordered[edit].cue} {ordered[edit].notes}</p>
+        <Line title="Target" value={ordered[edit].sets+(ordered[edit].perLeg ? ' per side' : '')}/>
+        {planHistory && <Line title={'Last time · '+planHistory.date} sub={previousSetLabel(planHistory.sets)+' · '+ordered[edit].convention}/>}
+        {ordered[edit].reference && <p>{ordered[edit].reference}</p>}
+        {ordered[edit].alternatives?.map(name => <Line key={name} title={'Use '+name} sub="This workout only"
+          disabled={ordered.some(item => item.name === name)} onClick={() => substitute(name)}/>)}
+        {canConfirmMachine(programId,ordered[edit]) && <Line title="Confirm hip thrust machine is available"
+          sub="Use it for this workout" onClick={() => substitute('Machine Hip Thrust')}/>}
+        <Line title="Station" value={ordered[edit].station || 'Not set'}/>
+        <Line title="Progression" onClick={() => navigate('lift',{move:ordered[edit],programId})}/>
+        <Line title="Compare stations" onClick={() => navigate('station',{move:ordered[edit],programId})}/>
+        <button className="ft-primary" onClick={() => editMove(edit)}>Edit template</button>
+      </>}
+      {['edit','add'].includes(sheet) && <StationForm template
+        exercise={edit === -1 ? {sets:'3×8–12'} : plan.exercises[edit]}
+        others={plan.exercises.filter((_,i) => i !== edit)} save={saveTemplate}/>}
+    </Popup>}
+  </div>
 }

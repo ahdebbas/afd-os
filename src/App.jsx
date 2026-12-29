@@ -1,31 +1,32 @@
+import usePhone from './mobile/usePhone'
+import { rememberTrigger, tactileTap, useDockMarker } from './mobile/motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LayoutGrid, Wallet, Landmark, UtensilsCrossed, Dumbbell, Sun, Moon, Check, Settings, Download, Upload, ArrowUp, Target, Timer } from 'lucide-react'
+import { House, Wallet, ChartNoAxesColumnIncreasing, UtensilsCrossed, Dumbbell, Sun, Moon, Settings, Download, Upload, ArrowUp, Target, Timer, ShieldAlert } from 'lucide-react'
 import { OsProvider, useOs } from './os'
 import { QuotesProvider } from './quotes'
 import { FoodProvider, useFood } from './store'
 import { CloudProvider, CloudStatus } from './cloud'
 import { Sheet } from './ui'
-import { FoodIcon } from './screens/Food'
+import { MealPicker } from './FoodActions'
 import Today from './screens/Today'
 import Finance from './screens/Finance'
 import Cash from './screens/Cash'
 import Food from './screens/Food'
 import Fitness from './screens/Fitness'
-import { usePersistentState } from './hooks'
+import { usePersistentState, useSaveStatus } from './hooks'
 import { useHomeGoals } from './useHomeGoals'
-import { exportData, importData } from './backup'
-import DesktopApp from './desktop/DesktopApp'
+import { Reminders, useMoneyPrivacy } from './mobile/Preferences'
+import { exportData, previewBackup, commitBackup, hasCheckpoint, previewCheckpoint } from './backup'
 import BrandMark from './BrandMark'
 import OsNotice from './OsNotice'
 
 const TABS = [
-  { id: 'today', label: 'Today', Icon: LayoutGrid },
-  { id: 'finance', label: 'Finance', Icon: Wallet },
-  { id: 'cash', label: 'Cash', Icon: Landmark },
+  { id: 'today', label: 'Today', Icon: House },
+  { id: 'finance', label: 'Finance', Icon: ChartNoAxesColumnIncreasing },
+  { id: 'cash', label: 'Cash', Icon: Wallet },
   { id: 'food', label: 'Food', Icon: UtensilsCrossed },
   { id: 'fitness', label: 'Fitness', Icon: Dumbbell },
 ]
-const DESKTOP_QUERY = '(min-width: 1024px) and (hover: hover) and (pointer: fine)'
 
 function isTextEntry(element) {
   if (!(element instanceof HTMLElement)) return false
@@ -35,29 +36,18 @@ function isTextEntry(element) {
     !['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'].includes(element.type)
 }
 
-function ModuleScreen({ tabId, onTabChange, onOpenLog, onOpenSettings, dark, onToggleTheme }) {
-  if (tabId === 'today') return <Today goTo={onTabChange} openLog={onOpenLog} onOpenSettings={onOpenSettings} dark={dark} onToggleTheme={onToggleTheme} />
-  if (tabId === 'finance') return <Finance />
-  if (tabId === 'cash') return <Cash />
-  if (tabId === 'food') return <Food />
-  return <Fitness />
+function ModuleScreen({ tabId, active, onTabChange, onOpenLog, onOpenSettings, dark, onToggleTheme }) {
+  if (tabId === 'today') return <Today active={active} goTo={onTabChange} openLog={onOpenLog} onOpenSettings={onOpenSettings} dark={dark} onToggleTheme={onToggleTheme} />
+  if (tabId === 'finance') return <Finance goTo={onTabChange} active={active} />
+  if (tabId === 'cash') return <Cash active={active} />
+  if (tabId === 'food') return <Food active={active} />
+  return <Fitness active={active} onNavigate={onTabChange} />
 }
 
-/** Natural-language logging: describe a meal, Claude estimates the macros. */
-// Removed NLLog as requested.
-
 function QuickLog({ open, onClose }) {
-  const { presets, addEntry, remaining, proteinLeft } = useFood()
-  const [flash, setFlash] = useState(null)
+  const { addEntry, remaining, proteinLeft } = useFood()
   
   const [form, setForm] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' })
-
-  const log = p => {
-    if (addEntry(p) === false) return false
-    setFlash(p.id)
-    setTimeout(() => setFlash(f => (f === p.id ? null : f)), 900)
-    return true
-  }
 
   const logManual = (e) => {
     e.preventDefault()
@@ -71,7 +61,7 @@ function QuickLog({ open, onClose }) {
       emoji: '🍽️'
     }
     const id = 'temp-' + Date.now()
-    if (!log({ ...entry, id })) return
+    if (!addEntry({ ...entry, id })) return
     setForm({ name: '', kcal: '', protein: '', carbs: '', fat: '' })
   }
 
@@ -88,7 +78,8 @@ function QuickLog({ open, onClose }) {
         </div>
       </div>
       
-      {/* Manual Entry Form */}
+      <MealPicker />
+      <details className="panel rounded-2xl p-3"><summary>Enter calories manually</summary>
       <form onSubmit={logManual} className="mb-4 space-y-2 panel-2 rounded-2xl p-3" style={{ '--acc': 'var(--acc-food)' }}>
         <input value={form.name} onChange={e => setForm({...form, name: e.target.value})}
           placeholder="What did you eat?" className="field w-full rounded-xl px-3 py-2 text-sm outline-none" />
@@ -108,70 +99,59 @@ function QuickLog({ open, onClose }) {
         </div>
       </form>
 
-      <div className="panel rounded-2xl overflow-hidden" style={{ '--acc': 'var(--acc-food)' }}>
-        {presets.map((p, i) => (
-          <button key={p.id} onClick={() => log(p)}
-            className={`press w-full flex items-center gap-3 px-4 py-3 text-left ${flash === p.id ? 'acc-chip' : ''} ${i > 0 ? 'hairline-t' : ''}`}>
-            <span className="w-8 h-8 flex-shrink-0 rounded-xl flex items-center justify-center acc-chip text-[15px]">
-              {flash === p.id ? <Check size={14} strokeWidth={3} className="acc" /> : <FoodIcon emoji={p.emoji} size={15} />}
-            </span>
-            <span className="flex-1 min-w-0">
-              <span className="block text-[13px] font-semibold t1 truncate">{p.name}</span>
-              <span className="mono text-[10px] t3">{p.kcal} kcal</span>
-            </span>
-            <span className="flex-shrink-0 flex gap-1.5 items-center">
-              {flash === p.id
-                ? <span className="mono text-[9px] tracking-[0.16em] uppercase acc">logged</span>
-                : <>
-                    <span className="mono text-[10px] acc font-semibold">{p.protein}P</span>
-                    <span className="mono text-[10px] t3">{p.carbs}C</span>
-                    <span className="mono text-[10px] t3">{p.fat}F</span>
-                  </>
-              }
-            </span>
-          </button>
-        ))}
-      </div>
+      </details>
     </Sheet>
   )
 }
 
-function SettingsSheet({ open, onClose, shellMode, setShellMode, effectiveShell }) {
+function SettingsSheet({ open, dark, onTheme, onClose }) {
   const { announce } = useOs()
   const [home, setHome] = useHomeGoals()
   const fileRef = useRef(null)
   const [msg, setMsg] = useState(null)
+  const [plan, setPlan] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [privateMode, setPrivateMode] = useMoneyPrivacy()
   const [adaptive, setAdaptive] = usePersistentState('afd-whoop-adaptive', true, v => typeof v === 'boolean')
-  const SHELL_MODES = [
-    { id: 'auto', label: 'Auto' },
-    { id: 'mobile', label: 'Mobile' },
-    { id: 'desktop', label: 'Desktop' },
-  ]
-  const selectedShellLabel = SHELL_MODES.find(m => m.id === shellMode)?.label || 'Auto'
-  const activeShellLabel = effectiveShell === 'desktop' ? 'Desktop' : 'Mobile'
 
   const onExport = () => {
-    exportData()
-    announce('BACKUP EXPORTED')
+    try {
+      exportData()
+      announce('Backup exported')
+    } catch (err) { setMsg({ok:false, text:err.message}) }
   }
-
-  const onImportFile = async e => {
+  const handle = async action => {
+    setBusy(true)
+    setMsg(null)
+    try { await action() }
+    catch (err) { setMsg({ok:false, text:err.message || 'Backup unavailable'}) }
+    finally { setBusy(false) }
+  }
+  const onImportFile = e => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
-    if (!window.confirm('This will completely overwrite your current local data. Are you sure you want to restore from this backup?')) return
-    if (navigator.vibrate) navigator.vibrate([100, 100, 100])
-    try {
-      const n = await importData(file)
-      setMsg({ ok: true, text: `Restored ${n} dataset${n === 1 ? '' : 's'} · reloading…` })
-      setTimeout(() => window.location.reload(), 700)
-    } catch (err) {
-      setMsg({ ok: false, text: err.message || 'Import failed' })
-    }
+    if (file) handle(async()=>setPlan(await previewBackup(file)))
   }
+  const restore = () => handle(async()=>{
+    const count = await commitBackup(plan)
+    setPlan(null)
+    setMsg({ok:true, text:'Restored '+count+' datasets. Reloading…'})
+    setTimeout(()=>window.location.reload(), 650)
+  })
 
   return (
-    <Sheet open={open} onClose={onClose} title="Settings">
+    <Sheet open={open} onClose={()=>{ if (!busy) { setPlan(null); setMsg(null); onClose() } }} title={plan ? 'Restore preview' : 'Settings'}>
+      {plan ? <section className="day-review">
+        <p>{plan.exportedAt ? new Date(plan.exportedAt).toLocaleString() : 'Saved backup'} · {plan.count} changes</p>
+        {plan.changes.map(item=><div key={item.key} className="day-line">
+          <span>{item.key.replace(/^afd-/,'').replaceAll('-',' ')}<small>{item.status}</small></span>
+          <b>{item.before} → {item.after}</b>
+        </div>)}
+        <p>Confirm to replace the listed datasets on this device and queue them for sync. A checkpoint keeps your previous copy.</p>
+        <button className="day-primary" disabled={busy || !plan.count} onClick={restore}>Confirm restore</button>
+        <button className="day-line" disabled={busy} onClick={()=>{setPlan(null);setMsg(null)}}>Cancel restore</button>
+        {msg && <p role="alert">{msg.text}</p>}
+      </section> :
       <div className="space-y-3" style={{ '--acc': 'var(--acc-os)' }}>
         <h3 className="settings-section-title">Account & sync</h3>
         <CloudStatus />
@@ -180,23 +160,9 @@ function SettingsSheet({ open, onClose, shellMode, setShellMode, effectiveShell 
         </p>
         <h3 className="settings-section-title">Appearance & navigation</h3>
         <div className="chip rounded-2xl px-4 py-3.5">
-          <p className="mono text-[10px] tracking-[0.14em] uppercase t2 font-semibold">Shell mode</p>
-          <p className="mono text-[9px] t3 mt-1.5">Current: {activeShellLabel} · Selected: {selectedShellLabel}</p>
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-            {SHELL_MODES.map(mode => (
-              <button key={mode.id} onClick={() => setShellMode(mode.id)} aria-pressed={shellMode === mode.id}
-                className={`press rounded-xl py-2 mono text-[10px] tracking-[0.12em] uppercase font-semibold ${shellMode === mode.id ? 'acc-chip' : 'chip t2'}`}>
-                {mode.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] t3 mt-2">Auto keeps touch navigation on foldable screens and uses Desktop on wide mouse or trackpad screens.</p>
-          <p className="mono text-[9px] t3 mt-2">Desktop shortcuts: Cmd/Ctrl+1..5 modules, Cmd/Ctrl+L quick log, Cmd/Ctrl+, settings.</p>
-        </div>
-        {effectiveShell === 'mobile' && <div className="chip rounded-2xl px-4 py-3.5">
           <p className="mono text-[10px] tracking-[0.14em] uppercase t2 font-semibold">Mobile Home</p>
           <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-            {[{ id: 'trajectory', label: 'Dayline' }, { id: 'classic', label: 'Original' }].map(view => (
+            {[{ id: 'trajectory', label: 'Overview' }, { id: 'classic', label: 'Original' }].map(view => (
               <button key={view.id} type="button" onClick={() => setHome(previous => ({ ...previous, view: view.id }))} aria-pressed={home.view === view.id}
                 className={`press rounded-xl py-2 text-[12px] font-semibold ${home.view === view.id ? 'acc-chip' : 'chip t2'}`}>
                 {view.label}
@@ -204,14 +170,17 @@ function SettingsSheet({ open, onClose, shellMode, setShellMode, effectiveShell 
             ))}
           </div>
           <p className="text-[11px] t3 mt-2">Switch layouts anytime. Your saved data and targets stay the same.</p>
-        </div>}
+        </div>
+        <button className="day-line" role="switch" aria-checked={dark} onClick={onTheme}><span>Dark appearance</span>{dark ? <Moon/> : <Sun/>}</button>
+        <button className="day-line" role="switch" aria-checked={privateMode} onClick={()=>setPrivateMode(!privateMode)}><span>Hide balances everywhere</span>{privateMode ? 'On' : 'Off'}</button>
+        <Reminders/>
         <h3 className="settings-section-title">Food guidance</h3>
         <button onClick={() => setAdaptive(v => !v)} role="switch" aria-checked={adaptive}
           className="press w-full chip rounded-2xl px-4 py-3.5 flex items-center gap-3 text-left">
           <span className="w-9 h-9 rounded-xl flex items-center justify-center acc-chip"><Target size={16} strokeWidth={2.25} /></span>
           <span className="flex-1">
-            <span className="block text-sm font-bold t1">Adaptive intake guidance</span>
-            <span className="block mono text-[10px] t3 mt-0.5">WHOOP burn projection &amp; recommended calories</span>
+            <span className="block text-sm font-bold t1">WHOOP comparisons</span>
+            <span className="block mono text-[10px] t3 mt-0.5">Compare cycle burn at the same local hour</span>
           </span>
           <span className={`w-10 h-6 rounded-full flex-shrink-0 relative transition-colors ${adaptive ? 'acc-chip' : 'chip'}`} style={{ borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--line)' }}>
             <span className={`absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full transition-all ${adaptive ? 'left-[18px]' : 'left-1'}`}
@@ -235,14 +204,15 @@ function SettingsSheet({ open, onClose, shellMode, setShellMode, effectiveShell 
             <span className="block mono text-[10px] t3 mt-0.5">Import a previously exported file</span>
           </span>
         </button>
+        {open && hasCheckpoint() && <button disabled={busy} className="day-line" onClick={()=>handle(async()=>setPlan(await previewCheckpoint()))}>Review previous checkpoint</button>}
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onImportFile} aria-label="Backup file" />
         {msg && <p className={`mono text-[11px] ${msg.ok ? 'up' : 'down'}`} role="status">{msg.text}</p>}
-      </div>
+      </div>}
     </Sheet>
   )
 }
 
-function Island({ dark, onTheme, onSettings, dayline }) {
+function Island({ onSettings }) {
   const { toast, timer, cancelTimer } = useOs()
 
   const formatTimer = () => {
@@ -260,7 +230,6 @@ function Island({ dark, onTheme, onSettings, dayline }) {
           <div className="dayline-brand">
             <BrandMark />
             <strong>afd-os</strong>
-            {dayline && !timer && <span className="dayline-brand-name">Dayline</span>}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -270,16 +239,7 @@ function Island({ dark, onTheme, onSettings, dayline }) {
               {formatTimer()}
             </button>
           )}
-          <button onClick={onSettings}
-            className="press w-9 h-9 rounded-xl chip t1 flex items-center justify-center border"
-            style={{ borderColor: 'var(--line)' }} aria-label="Settings">
-            <Settings size={16} strokeWidth={2.5} />
-          </button>
-          <button onClick={onTheme}
-            className="press w-9 h-9 rounded-xl chip t1 flex items-center justify-center border"
-            style={{ borderColor: 'var(--line)' }} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
-            {dark ? <Sun size={16} strokeWidth={2.5} /> : <Moon size={16} strokeWidth={2.5} />}
-          </button>
+          <button className="m-icon" aria-label="Settings" onClick={onSettings}><Settings/></button>
         </div>
       </div>
       <OsNotice toast={toast} className="island-toast" />
@@ -297,28 +257,45 @@ function MobileShell({
   onTabChange,
   kbOpen,
   dragging,
+  swiping,
   drag,
   onTouchStart,
   onTouchMove,
   onTouchEnd,
   trajectoryHome,
 }) {
+  const { failed, conflicts } = useSaveStatus()
+  const [inSession, setInSession] = useState(false)
+  const { toast, timer } = useOs()
+  const live = tab === 'fitness' && inSession
+  const phone = usePhone()
+  const dock = useDockMarker(tab, live || kbOpen)
+  const integratedHome = tab === 'today' && trajectoryHome
+  const ownHeader = integratedHome || live || (phone && !timer && ['finance','food','cash','fitness'].includes(tab))
+  useEffect(() => {
+    const mode = event => setInSession(Boolean(event.detail))
+    window.addEventListener('afd-live-mode', mode)
+    return () => window.removeEventListener('afd-live-mode', mode)
+  }, [])
   return (
     <>
-        <header className="app-header">
-          <Island dayline={tab === 'today' && trajectoryHome} dark={dark} onTheme={onToggleTheme} onSettings={onOpenSettings} />
-        </header>
-
+      {!ownHeader && <header className="app-header">
+        <Island onSettings={onOpenSettings}/>
+      </header>}
+      {ownHeader && toast && !(tab === 'fitness' && toast.text.startsWith('MARKET SYNC ·')) &&
+        <OsNotice toast={toast} className="day-toast"/>}
+      {Boolean(failed.length || conflicts.length) && <button className="save-alert" onClick={onOpenSettings}>
+        <ShieldAlert size={17}/>{failed.length ? 'Changes in memory only · Retry save' : 'Resolve sync conflict'}
+      </button>}
       {/* Module carousel */}
-      <div className="app-workspace min-h-0 overflow-hidden relative" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
-        <div className={`carousel ${dragging && drag !== 0 ? 'dragging' : ''}`}
+      <div className="app-workspace min-h-0 overflow-hidden relative" data-session={live || undefined} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={()=>onTouchEnd(true)}>
+        <div className={`carousel ${swiping ? "swipe" : "direct"} ${dragging && drag !== 0 ? 'dragging' : ''}`}
           style={{ transform: `translateX(calc(${-idx * 100}% + ${drag}px))` }}>
           {TABS.map(t => (
-            <div key={t.id} className={`w-full h-full flex-shrink-0 min-w-0 screen-scroll ${t.id === 'today' ? 'today-screen-scroll' : 'px-5 pt-2 pb-4'}`}
+            <div key={t.id} data-module={t.id} className={`w-full h-full flex-shrink-0 min-w-0 screen-scroll ${t.id === 'today' ? 'today-screen-scroll' : 'px-5 pt-2 pb-4'}`}
               aria-hidden={t.id !== tab} inert={t.id !== tab ? true : undefined}>
               <div className="boot space-y-4">
-                {t.id !== 'today' && <div className="module-page-head"><h1>{t.label}</h1></div>}
-                <ModuleScreen tabId={t.id} onTabChange={onTabChange} onOpenLog={onOpenLog} onOpenSettings={onOpenSettings} dark={dark} onToggleTheme={onToggleTheme} />
+                <ModuleScreen active={tab === t.id} tabId={t.id} onTabChange={onTabChange} onOpenLog={onOpenLog} onOpenSettings={onOpenSettings} dark={dark} onToggleTheme={onToggleTheme} />
               </div>
             </div>
           ))}
@@ -326,14 +303,15 @@ function MobileShell({
       </div>
 
       {/* Dock */}
-      <nav className={`app-dock mobile-dock-rail ${kbOpen ? 'hidden' : ''}`} aria-label="Modules">
+      {!live && <nav className={`app-dock mobile-dock-rail ${kbOpen ? 'hidden' : ''}`} aria-label="Modules">
         <span className="app-rail-brand" aria-hidden="true">A<span>.</span></span>
-        <div className="dock dock-track">
+        <div className="dock dock-track" ref={dock}>
+          <span className="dock-marker" aria-hidden="true"/>
           {TABS.map(t => {
             const active = tab === t.id
             const label = t.id === 'today' && trajectoryHome ? 'Home' : t.label
             return (
-              <button key={t.id} onClick={() => onTabChange(t.id)} aria-label={label} aria-current={active ? 'page' : undefined}
+              <button key={t.id} onClick={() => { if (!active) tactileTap(); onTabChange(t.id) }} aria-label={label} aria-current={active ? 'page' : undefined}
                 className="dock-btn">
                 <t.Icon size={22} strokeWidth={active ? 2.4 : 2} />
                 <span>{label}</span>
@@ -341,41 +319,29 @@ function MobileShell({
             )
           })}
         </div>
-      </nav>
+      </nav>}
     </>
   )
 }
 
 function Shell() {
-  const { announce } = useOs()
   const [home] = useHomeGoals()
   // Persisted so an iOS PWA reload (e.g. after backgrounding) resumes on the same tab.
   const [tab, setTab] = usePersistentState('afd-tab', 'today', v => TABS.some(t => t.id === v))
   const [logOpen, setLogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [dark, setDark] = usePersistentState('afd-theme-dark', true, v => typeof v === 'boolean')
-  const [shellMode, setShellMode] = usePersistentState('afd-shell-mode', 'auto',
-    v => v === 'auto' || v === 'mobile' || v === 'desktop')
+  const [dark, setDark] = usePersistentState('afd-theme-dark', false, v => typeof v === 'boolean')
   const [standalone] = useState(() =>
     window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
   const shellRef = useRef(null)
   const [kbOpen, setKbOpen] = useState(false)
   const [drag, setDrag] = useState(0)
+  const [swiping, setSwiping] = useState(false)
   const [dragging, setDragging] = useState(false)
   const touch = useRef(null)
   const ignoreSwipe = useRef(false)
-  const [viewportDesktop, setViewportDesktop] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia(DESKTOP_QUERY).matches : false)
 
   const idx = TABS.findIndex(t => t.id === tab)
-  const isDesktop = shellMode === 'desktop' || (shellMode === 'auto' && viewportDesktop)
-  const nextShellMode = shellMode === 'auto' ? 'desktop' : shellMode === 'desktop' ? 'mobile' : 'auto'
-  const nextShellLabel = nextShellMode === 'auto' ? 'Auto' : nextShellMode === 'desktop' ? 'Desktop' : 'Mobile'
-
-  const cycleShellMode = () => {
-    setShellMode(nextShellMode)
-    announce(`SHELL · ${nextShellLabel.toUpperCase()}`, 'var(--acc-os)')
-  }
 
   const shouldIgnoreSwipe = target => {
     if (!(target instanceof Element)) return false
@@ -396,6 +362,7 @@ function Shell() {
   }
 
   const handleTabChange = useCallback((newTabId) => {
+    setSwiping(false)
     setTab(newTabId)
   }, [setTab])
   const openSettings = event => {
@@ -408,15 +375,6 @@ function Shell() {
   }, [dark])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const mq = window.matchMedia(DESKTOP_QUERY)
-    const onChange = e => setViewportDesktop(e.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-
-  useEffect(() => {
-    if (isDesktop) return
     const shell = shellRef.current
     const viewport = window.visualViewport
     let frame
@@ -473,12 +431,12 @@ function Shell() {
       shell.style.removeProperty('--app-viewport-height')
       shell.style.removeProperty('--app-viewport-top')
     }
-  }, [isDesktop])
+  }, [])
 
   // Keyboard navigation between modules
   useEffect(() => {
     const onKey = e => {
-      if (logOpen || settingsOpen) return
+      if (logOpen || settingsOpen || document.querySelector('[role="dialog"], [data-session="true"]')) return
       const el = e.target
       if (el instanceof Element && el.closest('[role="dialog"]')) return
       if (el instanceof HTMLElement && (
@@ -488,30 +446,12 @@ function Shell() {
         el.isContentEditable
       )) return
 
-      const mod = e.metaKey || e.ctrlKey
-      if (isDesktop && mod && /^[1-5]$/.test(e.key)) {
-        const next = TABS[Number(e.key) - 1]
-        if (next) handleTabChange(next.id)
-        e.preventDefault()
-        return
-      }
-      if (isDesktop && mod && e.key.toLowerCase() === 'l') {
-        setLogOpen(true)
-        e.preventDefault()
-        return
-      }
-      if (isDesktop && mod && e.key === ',') {
-        setSettingsOpen(true)
-        e.preventDefault()
-        return
-      }
-
       if (e.key === 'ArrowRight' && idx < TABS.length - 1) handleTabChange(TABS[idx + 1].id)
       if (e.key === 'ArrowLeft' && idx > 0) handleTabChange(TABS[idx - 1].id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [idx, logOpen, settingsOpen, isDesktop, handleTabChange])
+  }, [idx, logOpen, settingsOpen, handleTabChange])
 
   const onTouchStart = e => {
     const target = e.target
@@ -536,11 +476,12 @@ function Shell() {
       touch.current.locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
     }
     if (touch.current.locked !== 'x') return
+    setSwiping(true)
     const atEdge = (idx === 0 && dx > 0) || (idx === TABS.length - 1 && dx < 0)
     setDrag(atEdge ? dx / 3 : dx)
   }
-  const onTouchEnd = () => {
-    if (ignoreSwipe.current) {
+  const onTouchEnd = (cancelled = false) => {
+    if (ignoreSwipe.current || cancelled === true) {
       ignoreSwipe.current = false
       touch.current = null
       setDrag(0)
@@ -549,7 +490,7 @@ function Shell() {
     }
     if (touch.current?.locked === 'x' && Math.abs(drag) > 56) {
       const next = idx + (drag < 0 ? 1 : -1)
-      if (next >= 0 && next < TABS.length) handleTabChange(TABS[next].id)
+      if (next >= 0 && next < TABS.length) setTab(TABS[next].id)
     }
     touch.current = null
     setDrag(0)
@@ -557,46 +498,30 @@ function Shell() {
   }
 
   return (
-    <div ref={shellRef} data-standalone={!isDesktop && standalone ? '' : undefined}
-      className={isDesktop ? 'h-dvh w-full relative' : `mobile-app ink-ice w-full mx-auto ${tab === 'today' && home.view === 'trajectory' ? 'trajectory-theme trajectory-shell' : ''}`}>
-      {isDesktop ? (
-        <DesktopApp
-          tab={tab}
-          onTabChange={handleTabChange}
-          dark={dark}
-          onToggleTheme={() => setDark(!dark)}
-          onOpenSettings={openSettings}
-          onOpenLog={() => setLogOpen(true)}
-          shellMode={shellMode}
-          nextShellLabel={nextShellLabel}
-          onCycleShell={cycleShellMode}
-        />
-      ) : (
-        <MobileShell
-          tab={tab}
-          idx={idx}
-          dark={dark}
-          onToggleTheme={() => setDark(!dark)}
-          onOpenSettings={openSettings}
-          onOpenLog={() => setLogOpen(true)}
-          onTabChange={handleTabChange}
-          kbOpen={kbOpen}
-          dragging={dragging}
-          drag={drag}
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          trajectoryHome={home.view === 'trajectory'}
-        />
-      )}
+    <div ref={shellRef} onClickCapture={rememberTrigger} data-standalone={standalone ? '' : undefined}
+      className={`mobile-app ink-ice w-full mx-auto ${tab === 'today' && home.view === 'trajectory' ? 'trajectory-theme trajectory-shell' : ''}`}>
+      <MobileShell
+        tab={tab}
+        idx={idx}
+        dark={dark}
+        onToggleTheme={() => setDark(!dark)}
+        onOpenSettings={openSettings}
+        onOpenLog={() => setLogOpen(true)}
+        onTabChange={handleTabChange}
+        kbOpen={kbOpen}
+        swiping={swiping}
+        dragging={dragging}
+        drag={drag}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        trajectoryHome={home.view === 'trajectory'}
+      />
 
       <QuickLog open={logOpen} onClose={() => setLogOpen(false)} />
-      <SettingsSheet
+      <SettingsSheet dark={dark} onTheme={()=>setDark(!dark)}
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        shellMode={shellMode}
-        setShellMode={setShellMode}
-        effectiveShell={isDesktop ? 'desktop' : 'mobile'}
       />
     </div>
   )
